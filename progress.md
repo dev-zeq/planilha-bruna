@@ -559,3 +559,13 @@ A cada alteração, atualizar: **data, arquivos/área alterados, mudanças reali
 - `maskTime()` em `pace.mjs` (pura, testada): conta da direita (132 → 1:32, 3820 → 38:20, 12055 → 1:20:55), mantém 1–2 dígitos como segundos, aceita vírgula/ponto para décimos e remove separador solto ao sair do campo. Aplicada nos campos de tempo da aba Pace, menos no de km/h; o campo é limpo ao trocar entre tempo e velocidade. Teclado do celular passa a `inputmode="decimal"`.
 - Mudança de comportamento: um número como `132` agora vale 1:32 (antes valia 132 segundos), o que é o esperado para voltas e paces.
 - Testes: 57 unitários aprovados (3 novos) e o cenário de navegador cobre a digitação. Conferido também tecla a tecla em Chromium, incluindo apagar. Versão e cache 2.8.1. Sem banco, Strava ou credenciais.
+
+
+## 2026-11-29 — Corridas sem treino e botão "Criar treino a partir da corrida" (2.9.0)
+
+- Verificação a pedido do responsável: das 13 corridas do Strava de 15 a 28/11, as 13 estavam importadas no app (nenhuma perdida). 15 a 22/11 já vinculadas a treinos; 26/11 (4 gravações) e 28/11 (1) estavam sem treino na agenda.
+- Durante a verificação o conector Supabase estava apontado para outra conta (projetos `bezclean-painel` e `salao-app`, sem o `planilha-treinos`); nada foi lido nem alterado neles. Depois de reconectado, foram criados 26/11 (Manhã, "Corrida matinal") e 28/11 (Tarde, "Corrida da tarde") para Ezequiel e Bruna, pela RPC `apply_training_operation` (op_id `5f0c3a10-7b21-4c6e-9a41-0d1e2f3a4b11` e `…b12`). O vínculo das corridas ficou para o responsável confirmar no app.
+- Funcionalidade nova 2.9.0: criar treino a partir da corrida (cartão laranja e janela de vínculo). Descrição no README. A lista de vínculos (`training_strava_result_activities`, leitura própria por RLS) é lida para não oferecer de novo corridas já vinculadas; se não puder ser lida, nada é sugerido.
+- `strava-suggest.mjs` concentra o agrupamento de gravações (antes dentro de `strava-client.mjs`, agora compartilhado) e a nova sugestão. `app.js` ganhou `createSessionConfirmed`, que cria o treino pela fila e espera o servidor antes do vínculo.
+- Testes: 10 novos em `tests/strava-suggest.test.mjs` (67 no total aprovados) e cenário de navegador novo (cartão, janela em modo criar, atletas, um único treino criado, vínculo com versão 0, gravação de 17 m ignorada). Mock do Strava passou a ter a tabela de vínculos e vínculo sem resultado anterior. Conferido visualmente em Chromium (390 px, tema escuro) com dados fictícios.
+- Sem mudança de banco, Edge Function ou credenciais. Falta conferir no celular real depois da publicação.

@@ -91,3 +91,14 @@ Calculadora de ritmo e pista, toda no aparelho (sem rede, sem banco, nada é gua
 - Nos campos de tempo basta digitar os números: os dois pontos entram sozinhos, contando da direita (`132` vira `1:32`, `3820` vira `38:20`, `12055` vira `1:20:55`; um ou dois dígitos ficam como segundos). Vírgula ou ponto começam os décimos (`1:32,5`). O teclado do celular é o numérico/decimal. Digitar os dois pontos à mão continua funcionando.
 - Tempo aceito como `92`, `1:32`, `1:32.5` ou `1:20:55` (ponto ou vírgula). Valores fora do possível (pace fora de 1:30 a 30:00 por km) são recusados com mensagem. 1 milha = 1.609,344 m.
 - Não inclui raias externas da pista nem previsão de prova entre distâncias diferentes.
+
+### Criar treino a partir da corrida — versão 2.9.0
+
+Quando uma corrida chega ao Strava e não há treino na agenda para aquele dia, o app agora oferece criar o treino já com a corrida vinculada.
+
+- **Onde aparece:** no cartão laranja da aba Strava ("Corrida sem treino na agenda" + **Criar treino a partir da corrida**) e, dentro da janela "Vincular a um treino", no botão **Não tem o treino? Criar a partir desta corrida**.
+- **Quando sugere:** só para gravações ainda não vinculadas, em um dia em que você não tem nenhum treino esperando resultado. Se existe treino esperando, vale a sugestão de vínculo de sempre. Gravações abaixo de 100 m (relógio ligado sem querer) são ignoradas na sugestão. Se houver duas corridas separadas por mais de 90 min, oferece a mais recente primeiro e depois a outra.
+- **O que cria:** treino no dia da corrida (data do Strava), com o nome da gravação mais longa, período pelo horário de início (manhã até 12h, tarde até 18h), sem km planejado, descrição "Criado a partir do Strava.". É para você; outros atletas só se você marcar. O nome e o período podem ser mudados antes de confirmar e depois em Editar treino.
+- **Como grava:** o treino entra pela fila e pela RPC `apply_training_operation` (`create`, versão 0), o app espera o servidor confirmar e só então pede o vínculo ao servidor (mesma função de sempre, com controle de versão). Se o vínculo falhar, o treino já existe e a sugestão normal o oferece; não cria duplicado.
+- Várias gravações do mesmo dia (aquecimento, principal, desaquecimento) viram um resultado só, como no vínculo normal. Gravações de dias diferentes não podem ser usadas juntas para criar um treino.
+- Nada mudou no banco nem na Edge Function. Código novo em `strava-suggest.mjs` (lógica pura, com testes) e `strava-client.mjs`.

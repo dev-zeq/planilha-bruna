@@ -1,4 +1,5 @@
 import {escapeHTML as esc,paceText,durationText} from './core.mjs';
+import {clusterRuns,suggestNewSession,defaultTitle,periodForHour} from './strava-suggest.mjs';
 export function takeStravaReturn(){
  const query=new URLSearchParams(location.search);
  if(!query.has('state')||(!query.has('code')&&!query.has('error')))return null;
@@ -6,10 +7,10 @@ export function takeStravaReturn(){
  for(const key of ['state','code','scope','error','error_description'])query.delete(key);
  history.replaceState(null,'',location.pathname+(query.size?'?'+query:'')+location.hash);return result;
 }
-export function setupStrava({client,getUser,getSnapshot,refresh,oauthReturn=null,isVisible=()=>true,getSharing=()=>false,setSharing=async()=>{}}){
- const $=id=>document.getElementById(id);let owner=null,connection=null,activities=[],configured=false,generation=0,busy=false,pendingReturn=oauthReturn,automatic=null,canEnable=false,lastLoaded=0,selectedIds=new Set();
+export function setupStrava({client,getUser,getSnapshot,refresh,oauthReturn=null,isVisible=()=>true,getSharing=()=>false,setSharing=async()=>{},getMembers=()=>[],createSession=null}){
+ const $=id=>document.getElementById(id);let owner=null,connection=null,activities=[],configured=false,generation=0,busy=false,pendingReturn=oauthReturn,automatic=null,canEnable=false,lastLoaded=0,selectedIds=new Set(),linkedIds=new Set(),linkedKnown=false,linkMode='existing';
  function note(text,error=false){$('stravaMessage').textContent=text;$('stravaMessage').classList.toggle('error',error);}
- function reset(){generation++;owner=null;connection=null;activities=[];configured=false;busy=false;automatic=null;canEnable=false;lastLoaded=0;selectedIds.clear();$('stravaActivities').innerHTML='';$('stravaConnection').textContent='';note('');render();}
+ function reset(){generation++;owner=null;connection=null;activities=[];configured=false;busy=false;automatic=null;canEnable=false;lastLoaded=0;selectedIds.clear();linkedIds.clear();linkedKnown=false;$('stravaActivities').innerHTML='';$('stravaConnection').textContent='';note('');render();}
  async function invoke(action,body={}){
   const result=await client.functions.invoke('strava',{body:{action,...body}});
   if(result.error){let detail;try{detail=await result.error.context.json();}catch{/* no response body */}throw Error(detail?.error||'O serviço Strava está indisponível. Tente novamente.');}
@@ -31,32 +32,36 @@ export function setupStrava({client,getUser,getSnapshot,refresh,oauthReturn=null
    if(sessions.length!==1)continue;
    const daily=activities.filter(a=>a.local_date===date).sort((a,b)=>new Date(a.start_date)-new Date(b.start_date));
    if(!daily.length)continue;
-   // A long gap may mean separate morning/evening runs: suggest only the latest cluster.
-   const clusters=[];let group=[];
-   for(const a of daily){
-    const prev=group[group.length-1];
-    const gap=prev?(new Date(a.start_date).getTime()-(new Date(prev.start_date).getTime()+Number(prev.moving_seconds)*1000))/60000:0;
-    if(prev&&(!Number.isFinite(gap)||gap>90||gap< -30)){clusters.push(group);group=[];}
-    group.push(a);
-   }
-   if(group.length)clusters.push(group);
+   // A long gap may mean separate morning/evening runs.
+   const clusters=clusterRuns(daily);
    // If two distinct clusters exist, don't guess which run belongs to the plan.
    if(clusters.length!==1||clusters[0].length>10)continue;
    return {session:sessions[0],rows:clusters[0]};
   }
   return null;
  }
+ // A run with no workout in the agenda that day (only when the link list could be read).
+ function suggestNew(){
+  if(!connection||!linkedKnown||!createSession)return null;
+  const uid=getUser()?.id,snapshot=getSnapshot();
+  if(!uid||!snapshot?.sessions||!snapshot?.results)return null;
+  return suggestNewSession({activities,linkedIds,sessions:snapshot.sessions,results:snapshot.results,uid});
+ }
  function renderSuggestion(){
   const card=$('stravaSuggestion');if(!card)return;
   const candidate=suggest();
+  const fresh=candidate?null:suggestNew();
   card.hidden=!connection;
   if(!connection)return;
-  $('stravaSuggestionStatus').textContent=candidate?'Encontramos atividades para revisar':'Sincronização e vínculos';
+  $('stravaSuggestionStatus').textContent=candidate?'Encontramos atividades para revisar':fresh?'Corrida sem treino na agenda':'Sincronização e vínculos';
   $('stravaSuggestionDetail').textContent=candidate?
    `${candidate.session.training_date} · ${candidate.session.title} · ${candidate.rows.length} atividade(s) candidata(s). Confira antes de salvar.`:
+   fresh?`${fresh.date.split('-').reverse().join('/')} · ${fresh.rows.length} atividade(s) · ${(fresh.rows.reduce((n,a)=>n+Number(a.distance_m),0)/1000).toLocaleString('pt-BR',{maximumFractionDigits:2})} km. Não há treino nesse dia: crie um a partir da corrida.`:
    automatic?.enabled?'Sincronização automática ativa. Nenhum vínculo inequívoco pendente; você ainda pode escolher atividades abaixo.':'Conecte ou sincronize suas corridas. Você pode vincular atividades manualmente abaixo.';
   $('stravaSuggestionReview').hidden=!candidate;
   $('stravaSuggestionReview').disabled=busy;
+  $('stravaSuggestionCreate').hidden=!fresh;
+  $('stravaSuggestionCreate').disabled=busy;
  }
  function render(){
   $('stravaConnect').hidden=Boolean(connection);$('stravaConnect').disabled=busy||!configured;
@@ -75,7 +80,11 @@ export function setupStrava({client,getUser,getSnapshot,refresh,oauthReturn=null
   try{
    const data=await invoke('status');if(gen!==generation||getUser()?.id!==owner)return;
    configured=data.configured;connection=data.connection;automatic=data.automatic;canEnable=data.can_enable_auto;lastLoaded=Date.now();
-   if(connection){const rows=await client.from('training_strava_activities').select('*').eq('user_id',owner).order('start_date',{ascending:false}).limit(100);if(rows.error)throw rows.error;if(gen!==generation)return;activities=rows.data;selectedIds=new Set([...selectedIds].filter(id=>activities.some(a=>String(a.activity_id)===id)));}else activities=[];
+   if(connection){const rows=await client.from('training_strava_activities').select('*').eq('user_id',owner).order('start_date',{ascending:false}).limit(100);if(rows.error)throw rows.error;if(gen!==generation)return;activities=rows.data;selectedIds=new Set([...selectedIds].filter(id=>activities.some(a=>String(a.activity_id)===id)));
+    // Which recordings already belong to a result; if this cannot be read, no new workout is suggested.
+    const links=await client.from('training_strava_result_activities').select('activity_id').eq('user_id',owner);
+    if(gen!==generation)return;linkedKnown=!links.error;linkedIds=new Set(linkedKnown?links.data.map(l=>String(l.activity_id)):[]);
+   }else{activities=[];linkedIds=new Set();linkedKnown=false;}
    render();
    if(pendingReturn){
     const returned=pendingReturn;pendingReturn=null;
@@ -108,8 +117,15 @@ export function setupStrava({client,getUser,getSnapshot,refresh,oauthReturn=null
  });
  for(const button of document.querySelectorAll('[data-strava-close]'))button.onclick=()=>$(button.dataset.stravaClose).close('cancel');
  $('stravaConfirmYes').onclick=()=>$('stravaConfirm').close('confirm');
- let linkVersions=new Map(),selectedActivities=[];
- function openLink(rows){
+ let linkVersions=new Map(),selectedActivities=[],existingNote='';
+ function setLinkMode(mode){
+  linkMode=mode;const creating=mode==='new';
+  $('stravaLinkExisting').hidden=creating;$('stravaLinkNew').hidden=!creating;
+  $('stravaLinkMode').textContent=creating?'Voltar: escolher um treino da agenda':'Não tem o treino? Criar a partir desta corrida';
+  $('stravaLinkSubmit').textContent=creating?'Criar treino e vincular':'Confirmar meu resultado';
+  $('stravaLinkNote').textContent=creating?'Será criado um treino novo nesse dia, para você e para quem marcar, e o seu resultado será vinculado a ele. Dá para renomear depois em Editar treino. Dados do Strava ficam privados, a menos que você ative o compartilhamento com o grupo.':existingNote;
+ }
+ function openLink(rows,mode='existing'){
   if(!rows.length||busy)return;if(rows.length>10){note('Selecione no máximo dez atividades para este treino.',true);return;}
   selectedActivities=rows;
   const uid=getUser()?.id,v=getSnapshot();const eligible=v.sessions.filter(s=>!s.target_user_ids.length||s.target_user_ids.includes(uid));
@@ -118,17 +134,47 @@ export function setupStrava({client,getUser,getSnapshot,refresh,oauthReturn=null
   $('stravaLinkActivity').textContent=rows.map(a=>`${a.local_date} · ${a.name}`).join(' + ')+` · Total: ${km.toLocaleString('pt-BR',{maximumFractionDigits:2})} km · ${durationText(seconds)} · ${paceText(km,seconds)} em movimento`;
   $('stravaSession').innerHTML='<option value="">Selecione o treino</option>'+eligible.map(s=>`<option value="${s.id}">${esc(s.training_date)} · ${esc(s.title)}</option>`).join('');
   const dates=new Set(rows.map(a=>a.local_date));const sameDate=dates.size===1?eligible.filter(s=>s.training_date===rows[0].local_date):[];if(sameDate.length===1)$('stravaSession').value=sameDate[0].id;
-  $('stravaLinkNote').textContent='Distância e tempo em movimento serão somados em um único resultado seu. O pace usa os totais. Seu resultado anterior será substituído; os outros atletas não serão concluídos. Dados do Strava ficam privados, a menos que você ative o compartilhamento com o grupo.';
+  existingNote='Distância e tempo em movimento serão somados em um único resultado seu. O pace usa os totais. Seu resultado anterior será substituído; os outros atletas não serão concluídos. Dados do Strava ficam privados, a menos que você ative o compartilhamento com o grupo.';
+  // Creating a workout needs every recording to be from the same day.
+  const canCreate=Boolean(createSession)&&dates.size===1;
+  $('stravaLinkMode').hidden=!canCreate;
+  if(canCreate){
+   const first=[...rows].sort((a,b)=>new Date(a.start_date)-new Date(b.start_date))[0];
+   $('stravaNewTitle').value=defaultTitle(rows);
+   $('stravaNewPeriod').value=periodForHour(new Date(first.start_date).getHours());
+   $('stravaNewTargets').innerHTML=getMembers().filter(m=>m.user_id!==uid).map(m=>`<label><input type="checkbox" value="${esc(m.user_id)}">${esc(m.display_name)}</label>`).join('');
+  }
+  setLinkMode(mode==='new'&&canCreate?'new':'existing');
   $('stravaLinkDialog').showModal();
  }
  $('stravaActivities').onchange=e=>{const id=e.target.dataset.stravaSelect;if(!id||busy)return;if(e.target.checked)selectedIds.add(id);else selectedIds.delete(id);renderSelection();};
+ $('stravaSuggestionCreate').onclick=()=>{const c=suggestNew();if(!c)return;selectedIds=new Set(c.rows.map(a=>String(a.activity_id)));render();openLink(c.rows,'new');};
+ $('stravaLinkMode').onclick=()=>setLinkMode(linkMode==='new'?'existing':'new');
  $('stravaSuggestionReview').onclick=()=>{const candidate=suggest();if(!candidate)return;selectedIds=new Set(candidate.rows.map(a=>String(a.activity_id)));render();openLink(candidate.rows);};
  $('stravaGroup').onclick=()=>openLink(activities.filter(a=>selectedIds.has(String(a.activity_id))));
  $('stravaActivities').onclick=e=>{const id=e.target.closest('[data-strava-link]')?.dataset.stravaLink;if(id)openLink(activities.filter(a=>String(a.activity_id)===id));};
  $('stravaLinkForm').onsubmit=e=>{e.preventDefault();void guarded(async()=>{
-  const session=$('stravaSession').value;if(!session||!selectedActivities.length)throw Error('Selecione uma atividade e um treino.');
-  const current=linkVersions.get(session);if(current?.pending)throw Error('Envie primeiro suas alterações pendentes da agenda.');
-  await invoke('link',{session_id:session,activity_ids:selectedActivities.map(a=>a.activity_id),version:current?.version||0});$('stravaLinkDialog').close();selectedIds.clear();renderSelection();await refresh();note('Seu resultado foi vinculado. Os outros atletas não foram concluídos.');
+  if(!selectedActivities.length)throw Error('Selecione uma atividade e um treino.');
+  let session,version,created=false;
+  if(linkMode==='new'){
+   const title=$('stravaNewTitle').value.trim();if(!title)throw Error('Informe o nome do treino.');
+   const uid=getUser()?.id,others=Array.from($('stravaNewTargets').querySelectorAll('input:checked'),x=>x.value);
+   note('Criando o treino…');
+   session=await createSession({training_date:selectedActivities[0].local_date,period:$('stravaNewPeriod').value,title,description:'Criado a partir do Strava.',planned_km:null,target_user_ids:[uid,...others]});
+   version=0;created=true;
+  }else{
+   session=$('stravaSession').value;if(!session)throw Error('Selecione uma atividade e um treino.');
+   const current=linkVersions.get(session);if(current?.pending)throw Error('Envie primeiro suas alterações pendentes da agenda.');
+   version=current?.version||0;
+  }
+  try{await invoke('link',{session_id:session,activity_ids:selectedActivities.map(a=>a.activity_id),version});}
+  catch(error){
+   // The workout exists now; linking it later cannot create a second one.
+   if(created){$('stravaLinkDialog').close();await refresh();throw Error('O treino foi criado, mas o vínculo não foi concluído: '+error.message+' Use o cartão laranja ou "Vincular a um treino" para terminar.');}
+   throw error;
+  }
+  for(const a of selectedActivities)linkedIds.add(String(a.activity_id));
+  $('stravaLinkDialog').close();selectedIds.clear();renderSelection();await refresh();note(created?'Treino criado e resultado vinculado. Os outros atletas não foram concluídos.':'Seu resultado foi vinculado. Os outros atletas não foram concluídos.');
  });};
  return {load,reset,show(){if(!busy&&getUser())void load();},async refreshAuto(){if(getUser()&&!busy&&isVisible()&&Date.now()-lastLoaded>15000)await load();}};
 }

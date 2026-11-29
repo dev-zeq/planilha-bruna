@@ -65,5 +65,23 @@ try{
  assert($('spResult').querySelectorAll('tbody tr').length===25&&$('spResult').querySelector('tbody tr:last-child').textContent.includes('38:20.0'),'10 km in 38:20 every 400 m: 25 rows ending on 38:20.0');fits('Parciais 400 m');
  pick('spEvery','1000');assert($('spResult').querySelectorAll('tbody tr').length===10,'10 km every 1 km: 10 rows');fits('Parciais 1 km');
  document.querySelector('[data-tab="week"]').click();assert(!$('tabWeek').hidden&&$('tabPace').hidden,'back to the week tab');}
+ // A run without a workout: the orange card offers to create the workout and link the run in one step.
+ {$('logout').click();await wait(()=>!$('authPanel').hidden);await login('a@example.invalid');await wait(statusSynced);
+ state.stravaActivities.push({user_id:'a',activity_id:900,name:'Corrida da tarde',device_name:'Garmin Forerunner 255',local_date:'2026-12-05',distance_m:10009,moving_seconds:2610,start_date:'2026-12-05T16:20:00Z'},{user_id:'a',activity_id:901,name:'Teste do relogio',local_date:'2026-12-05',distance_m:17,moving_seconds:9,start_date:'2026-12-05T16:14:00Z'});
+ document.querySelector('[data-tab="strava"]').click();$('stravaSync').click();await wait(()=>$('stravaMessage').textContent.includes('verificada'));
+ await wait(()=>!$('stravaSuggestionCreate').hidden);assert($('stravaSuggestionDetail').textContent.includes('05/12/2026')&&$('stravaSuggestionDetail').textContent.includes('1 atividade'),'card names the run without a workout and ignores the 17 m recording: '+$('stravaSuggestionDetail').textContent);
+ assert($('stravaSuggestionReview').hidden,'no existing workout to review');
+ const before=state.sessions.length;$('stravaSuggestionCreate').click();await wait(()=>$('stravaLinkDialog').open);
+ assert(!$('stravaLinkNew').hidden&&$('stravaLinkExisting').hidden,'dialog opens in create mode');assert($('stravaNewTitle').value==='Corrida da tarde','title comes from Strava');assert($('stravaNewPeriod').value==='Tarde','period comes from the start hour');
+ const others=[...$('stravaNewTargets').querySelectorAll('input')];assert(others.length===2&&others.every(x=>!x.checked&&x.value!=='a'),'only the other athletes are offered, unchecked');
+ $('stravaLinkMode').click();assert($('stravaLinkNew').hidden&&!$('stravaLinkExisting').hidden,'can go back to picking an existing workout');$('stravaLinkMode').click();
+ $('stravaNewTitle').value='Rodagem 10 km';others.find(x=>x.value==='b').checked=true;submit('stravaLinkForm');
+ await wait(()=>!$('stravaLinkDialog').open);await wait(()=>state.sessions.length===before+1);await wait(()=>state.results.some(r=>r.source==='strava'&&r.actual_km===10.01&&r.user_id==='a'&&state.sessions.some(s=>s.id===r.session_id&&s.title==='Rodagem 10 km')));
+ const made=state.sessions.find(s=>s.title==='Rodagem 10 km');assert(made.training_date==='2026-12-05'&&made.period==='Tarde'&&made.version===1&&made.state==='planned','workout created on the day of the run');
+ assert(JSON.stringify([...made.target_user_ids].sort())===JSON.stringify(['a','b']),'created for me and the athlete I ticked, not for everyone');
+ assert(state.stravaCalls.some(x=>x.action==='link'&&x.session_id===made.id&&x.version===0&&x.activity_ids.length===1&&x.activity_ids[0]===900),'run linked to the new workout');
+ assert(!state.stravaLinks.some(l=>l.activity_id===901),'the 17 m recording was not linked');
+ await wait(()=>$('stravaSuggestionCreate').hidden);assert($('stravaMessage').textContent.includes('Treino criado'),'user is told what happened');
+ assert(state.sessions.length===before+1,'exactly one workout was created');}
  const result=document.createElement('pre');result.id='smoke-result';result.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere';result.textContent='PASS: invite password setup, login A/B/C, shared create/edit/delete, own completion, grouped warmup/main/cooldown, private Strava panel reset, manual sync and explicit CAS link, escaped HTML, persisted network failure, retry and CAS conflict';document.body.append(result);
 }catch(error){const result=document.createElement('pre');result.id='smoke-result';result.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere';result.textContent='FAIL: '+error.stack+'; STATUS: '+$('statusMessage').textContent;document.body.append(result);}
