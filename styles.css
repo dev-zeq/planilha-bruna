@@ -589,3 +589,8 @@ legend { font-weight: 650; font-size: 13px; padding: 0; color: var(--text-2); }
 }
 .strava-suggestion button:focus-visible { outline: 2px solid #fdba74; outline-offset: 2px; }
 .strava-suggestion button:disabled { opacity: .65; }
+
+/* Strava: create a workout from a run */
+.strava-suggestion button + button { margin-top: 8px; }
+#stravaLinkDialog #stravaLinkMode { margin-top: 12px; }
+#stravaLinkDialog fieldset { margin-top: 12px; }

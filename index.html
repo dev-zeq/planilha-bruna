@@ -178,6 +178,7 @@
       <div class="strava-suggestion-heading"><span aria-hidden="true">↻</span><strong id="stravaSuggestionStatus">Sincronização automática</strong></div>
       <p id="stravaSuggestionDetail">Conecte sua conta para encontrar atividades.</p>
       <button id="stravaSuggestionReview" type="button" hidden>Revisar atividades sugeridas</button>
+      <button id="stravaSuggestionCreate" type="button" hidden>Criar treino a partir da corrida</button>
     </div>
     <div class="note" id="stravaPanel">
       <h2 class="section-title">Meu Strava</h2>
@@ -226,7 +227,7 @@
       <p>iPhone: no Safari, Compartilhar → Adicionar à Tela de Início. Android: no Chrome, menu ⋮ → Instalar app.</p>
       <button id="installBtn" hidden>Instalar aplicativo</button>
     </div>
-    <footer>Agenda sincronizada com Supabase. Sem internet, as alterações ficam pendentes neste aparelho até o envio. Versão 2.8.2.</footer>
+    <footer>Agenda sincronizada com Supabase. Sem internet, as alterações ficam pendentes neste aparelho até o envio. Versão 2.9.0.</footer>
   </section>
 </section>
 
@@ -320,11 +321,25 @@
   <form id="stravaLinkForm">
     <h2>Vincular meu resultado</h2>
     <p id="stravaLinkActivity"></p>
-    <label>Treino da agenda<select id="stravaSession" required></select></label>
+    <div id="stravaLinkExisting">
+      <label>Treino da agenda<select id="stravaSession"></select></label>
+    </div>
+    <div id="stravaLinkNew" hidden>
+      <label>Nome do treino<input id="stravaNewTitle" maxlength="160" autocomplete="off"></label>
+      <label>Período
+        <select id="stravaNewPeriod"><option>Manhã</option><option>Tarde</option><option>Noite</option><option>Não definido</option></select>
+      </label>
+      <fieldset>
+        <legend>Também criar para</legend>
+        <p class="hint">Você já está incluído. Marque outros atletas se eles também fizeram esse treino.</p>
+        <div id="stravaNewTargets" class="targets"></div>
+      </fieldset>
+    </div>
+    <button type="button" id="stravaLinkMode" class="secondary full">Não tem o treino? Criar a partir desta corrida</button>
     <p id="stravaLinkNote" class="hint"></p>
     <div class="buttons">
       <button type="button" class="secondary" data-strava-close="stravaLinkDialog">Cancelar</button>
-      <button type="submit">Confirmar meu resultado</button>
+      <button type="submit" id="stravaLinkSubmit">Confirmar meu resultado</button>
     </div>
   </form>
 </dialog>

@@ -164,6 +164,19 @@ async function enqueueMany(bodies){
  if(refreshPromise)refreshAgain=true;
  void guarded(()=>refresh(true));
 }
+// Creates a workout and waits until the server has it, so a result can be linked right after.
+async function createSessionConfirmed(fields){
+ if(!user||!group)throw Error('Entre no grupo antes de salvar.');
+ const uid=user.id,id=crypto.randomUUID();
+ await enqueueMany([{kind:'create',version:0,data:{id,group_id:group,...fields,state:'planned'}}]);
+ for(let i=0;i<4;i++){
+  await refresh(true);
+  const op=queue(uid).find(o=>o.body.data?.id===id);
+  if(!op)return id;
+  if(op.error)throw Error(op.error);
+ }
+ throw Error('Não foi possível enviar o novo treino agora. Ele ficou pendente neste aparelho; vincule de novo quando houver conexão.');
+}
 function check(result){if(result.error)throw result.error;return result.data;}
 async function paged(table,setup){
  const rows=[];for(let start=0;;start+=500){const data=check(await setup(client.from(table).select('*')).range(start,start+499));rows.push(...data);if(data.length<500)return rows;}
@@ -319,7 +332,7 @@ try{
  if(needsPassword)setAuthMode('password');
  // The SDK's default session lock waits without limit, so a frozen window could block every request.
  client=window.supabase.createClient(URL_API,PUBLIC_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,lock:(name,_acquireTimeout,fn)=>lockWithTakeover(name,fn)},global:{fetch:(url,options={})=>fetch(url,{...options,signal:options.signal||AbortSignal.timeout(15000)})}});
- stravaUI=setupStrava({isVisible:()=>tab==='strava',getSharing:()=>Boolean(members.find(m=>m.user_id===user?.id)?.strava_shared_at),setSharing:async share=>{check(await client.rpc('set_strava_sharing',{p_share:share}));await refresh(true);},client,getUser:()=>user,getSnapshot:view,refresh:()=>refresh(true),oauthReturn:stravaReturn});
+ stravaUI=setupStrava({isVisible:()=>tab==='strava',getSharing:()=>Boolean(members.find(m=>m.user_id===user?.id)?.strava_shared_at),setSharing:async share=>{check(await client.rpc('set_strava_sharing',{p_share:share}));await refresh(true);},client,getUser:()=>user,getSnapshot:view,refresh:()=>refresh(true),getMembers:()=>members,createSession:createSessionConfirmed,oauthReturn:stravaReturn});
  client.auth.onAuthStateChange((event,session)=>{setTimeout(()=>{if(event==='PASSWORD_RECOVERY'){generation++;user=session.user;group=null;showPanel('auth');setAuthMode('password');message('Defina sua nova senha.');}else if(authMode!=='password')void guarded(()=>handleSession(session));},0);});
  const {data,error}=await client.auth.getSession();if(error)throw error;
  if(needsPassword&&data.session){user=data.session.user;showPanel('auth');setAuthMode('password');message('Defina sua nova senha.');}else {setAuthMode('login');await handleSession(data.session);if(incoming.get('error'))message('Este link de acesso expirou ou já foi utilizado. Solicite um novo link em Esqueci a senha.',true);}
