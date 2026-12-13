@@ -19,11 +19,11 @@ function errorText(error){
  const m=error?.message||String(error);
  if(/Invalid login credentials/i.test(m))return 'E-mail ou senha incorretos.';
  if(/Email not confirmed/i.test(m))return 'Confirme seu e-mail antes de entrar.';
- if(/email address not authorized|email_provider_disabled|sending confirmation email/i.test(m))return 'O envio de confirma��o ainda precisa ser configurado pelo respons�vel do aplicativo. Seus dados antigos continuam preservados.';
+ if(/email address not authorized|email_provider_disabled|sending confirmation email/i.test(m))return 'O envio de confirmação ainda precisa ser configurado pelo responsável do aplicativo. Seus dados antigos continuam preservados.';
  if(/rate limit/i.test(m))return 'Limite de tentativas atingido. Aguarde alguns minutos.';
- if(/CONFLICT/.test(m))return 'H� uma altera��o mais recente. Exporte as pend�ncias, descarte a opera��o em conflito e refa�a a edi��o com os dados atuais.';
- if(/Lock broken|steal/i.test(m))return 'Outra janela do aplicativo assumiu a sincroniza��o. Toque em Atualizar agenda se os dados n�o aparecerem.';
- if(/fetch|network|offline/i.test(m))return 'Sem conex�o com o servidor. Seus dados locais e pend�ncias foram preservados.';
+ if(/CONFLICT/.test(m))return 'Há uma alteração mais recente. Exporte as pendências, descarte a operação em conflito e refaça a edição com os dados atuais.';
+ if(/Lock broken|steal/i.test(m))return 'Outra janela do aplicativo assumiu a sincronização. Toque em Atualizar agenda se os dados não aparecerem.';
+ if(/fetch|network|offline/i.test(m))return 'Sem conexão com o servidor. Seus dados locais e pendências foram preservados.';
  return m;
 }
 async function guarded(fn,button){
@@ -56,20 +56,20 @@ function updateSync(){
  if(!user||!group){el.hidden=true;return;}
  const q=queue(user.id);
  const [text,kind]=!navigator.onLine?['Sem internet','warn']
-  :q.some(o=>o.error)?['Revisar pend�ncias','bad']
+  :q.some(o=>o.error)?['Revisar pendências','bad']
   :q.length?[`${q.length} pendente${q.length>1?'s':''}`,'warn']
-  :syncing?['Sincronizando.','']
+  :syncing?['Sincronizando…','']
   :['Em dia','ok'];
  el.hidden=false;el.textContent=text;el.className='sync '+kind;
 }
 function sessionCard(s,result,own,stravaPrivate,todayISO){
  const done=result?.status==='done',state=sessionState(s,result,todayISO);
  const tag=s.pending?'Aguardando envio':SESSION_STATES[state];
- const periodTone=s.period==='Manh�'?'morning':s.period==='Tarde'?'afternoon':s.period==='Noite'?'night':'';
- const chips=[s.period!=='N�o definido'?`<span class="chip ${periodTone}">${esc(s.period)}</span>`:'',s.planned_km!=null?`<span class="chip km-plan">${esc(fmtKm(s.planned_km)+' km planejados')}</span>`:''].filter(Boolean).join('');
+ const periodTone=s.period==='Manhã'?'morning':s.period==='Tarde'?'afternoon':s.period==='Noite'?'night':'';
+ const chips=[s.period!=='Não definido'?`<span class="chip ${periodTone}">${esc(s.period)}</span>`:'',s.planned_km!=null?`<span class="chip km-plan">${esc(fmtKm(s.planned_km)+' km planejados')}</span>`:''].filter(Boolean).join('');
  let outcome='';
  if(done){
-  const pills=[['res-done','V Feito']];
+  const pills=[['res-done','✓ Feito']];
   if(result.actual_km!=null)pills.push(['res-km',fmtKm(result.actual_km)+' km']);
   if(result.duration_seconds!=null)pills.push(['res-time',durationText(result.duration_seconds)],['res-pace',paceText(result.actual_km,result.duration_seconds)]);
   if(result.source==='strava')pills.push(['res-strava',stravaPrivate?'Strava (privado)':'Strava']);
@@ -77,10 +77,10 @@ function sessionCard(s,result,own,stravaPrivate,todayISO){
   if(result.source_device)pills.push(['res-device',result.source_device]);
   if(result.pending)pills.push(['res-pending','envio pendente']);
   outcome=`<div class="result ok">${pills.map(([cls,txt])=>`<span class="res-pill ${cls}">${esc(txt)}</span>`).join(' ')}</div>`;
- }else if(result?.status==='skipped')outcome=`<p class="result skip">N�o realizado${result.pending?' � envio pendente':''}</p>`;
- else if(!own)outcome='<p class="result none">Ainda n�o registrado</p>';
+ }else if(result?.status==='skipped')outcome=`<p class="result skip">Não realizado${result.pending?' · envio pendente':''}</p>`;
+ else if(!own)outcome='<p class="result none">Ainda não registrado</p>';
  if(result?.notes)outcome+=`<p class="notes">${esc(result.notes)}</p>`;
- return `<article class="entry ${state}"><div class="head"><strong>${esc(s.title)}</strong>${tag?`<span class="tag${s.pending?'':' '+state}">${tag}</span>`:''}<details class="menu"><summary aria-label="Mais a��es">?</summary><div><button class="secondary" data-edit="${s.id}">Editar</button><button class="danger" data-delete="${s.id}">Excluir</button></div></details></div>${chips?`<div class="meta">${chips}</div>`:''}${s.description?`<p class="desc">${esc(s.description)}</p>`:''}${outcome}${own?`<button class="full${(result&&result.status!=='planned')||state==='planned'||state==='open'?' secondary':''}" data-result="${s.id}">${done?'Meu resultado':'Concluir treino'}</button>`:''}</article>`;
+ return `<article class="entry ${state}"><div class="head"><strong>${esc(s.title)}</strong>${tag?`<span class="tag${s.pending?'':' '+state}">${tag}</span>`:''}<details class="menu"><summary aria-label="Mais ações">⋯</summary><div><button class="secondary" data-edit="${s.id}">Editar</button><button class="danger" data-delete="${s.id}">Excluir</button></div></details></div>${chips?`<div class="meta">${chips}</div>`:''}${s.description?`<p class="desc">${esc(s.description)}</p>`:''}${outcome}${own?`<button class="full${(result&&result.status!=='planned')||state==='planned'||state==='open'?' secondary':''}" data-result="${s.id}">${done?'Meu resultado':'Concluir treino'}</button>`:''}</article>`;
 }
 function render(){
  if(!user||!group)return;
@@ -121,7 +121,7 @@ function render(){
   if(first&&first.iso!==todayISO)document.getElementById('day-'+todayISO)?.scrollIntoView({block:'start'});
  }
  $('queuePanel').hidden=!q.length;
- setHTML($('queuePanel'),`<strong>${q.length} opera��o(�es) pendente(s) neste aparelho</strong><p>Os dados abaixo ainda precisam ser confirmados pelo servidor.</p>${q.some(o=>o.error)?'<p>Uma opera��o parou a fila. Exporte as pend�ncias antes de descart�-la. Depois revise o treino atualizado.</p>':''}<ul>${q.filter(o=>o.error).map(o=>`<li>${esc(o.body.data.title||o.body.kind)}: ${esc(o.error)} <button class="danger small" data-discard="${o.id}">Descartar esta opera��o</button></li>`).join('')}</ul><div class="actions"><button id="sendPending">Tentar enviar</button><button class="secondary" id="backupPending">Exportar pend�ncias</button></div>`);
+ setHTML($('queuePanel'),`<strong>${q.length} operação(ões) pendente(s) neste aparelho</strong><p>Os dados abaixo ainda precisam ser confirmados pelo servidor.</p>${q.some(o=>o.error)?'<p>Uma operação parou a fila. Exporte as pendências antes de descartá-la. Depois revise o treino atualizado.</p>':''}<ul>${q.filter(o=>o.error).map(o=>`<li>${esc(o.body.data.title||o.body.kind)}: ${esc(o.error)} <button class="danger small" data-discard="${o.id}">Descartar esta operação</button></li>`).join('')}</ul><div class="actions"><button id="sendPending">Tentar enviar</button><button class="secondary" id="backupPending">Exportar pendências</button></div>`);
  if(tab==='rank')renderRank();
  updateSync();
 }
@@ -144,7 +144,7 @@ function renderRank(){
  const max=Math.max(0,...rows.map(r=>r.km));
  for(const b of $('rankPeriod').querySelectorAll('button')){b.classList.toggle('active',b.dataset.rank===rankRange);b.setAttribute('aria-pressed',b.dataset.rank===rankRange);}
  $('rankLabel').textContent=label;
- setHTML($('rankList'),rows.map((r,i)=>`<li class="${r.m.user_id===user.id?'me':''}${i<3?' rank-'+(i+1):''}"><span class="pos">${i+1}</span><strong class="rank-name">${esc(r.m.display_name)}${r.m.user_id===user.id?' <span class="me-tag">Voc�</span>':''}</strong><span class="km">${fmtKm(r.km)} km</span><div class="progress"><div style="width:${max?Math.round(r.km/max*100):0}%"></div></div><small>${r.count} treino${r.count===1?'':'s'} conclu�do${r.count===1?'':'s'}</small></li>`).join(''));
+ setHTML($('rankList'),rows.map((r,i)=>`<li class="${r.m.user_id===user.id?'me':''}${i<3?' rank-'+(i+1):''}"><span class="pos">${i+1}</span><strong class="rank-name">${esc(r.m.display_name)}${r.m.user_id===user.id?' <span class="me-tag">Você</span>':''}</strong><span class="km">${fmtKm(r.km)} km</span><div class="progress"><div style="width:${max?Math.round(r.km/max*100):0}%"></div></div><small>${r.count} treino${r.count===1?'':'s'} concluído${r.count===1?'':'s'}</small></li>`).join(''));
 }
 function setTab(name){
  tab=name;
@@ -160,7 +160,7 @@ async function enqueueMany(bodies){
  const ops=await Promise.all(bodies.map(async body=>({id:body.kind==='import'||body.legacy?await legacyUUID(group,body.kind+':'+(body.data.id||body.data.session_id)+':'+uid):crypto.randomUUID(),body})));
  await editQueue(uid,q=>q.concat(ops.filter(op=>!q.some(existing=>existing.id===op.id))));
  if(user?.id!==uid)return;
- render();message('Altera��o guardada neste aparelho. Aguardando confirma��o do servidor.');
+ render();message('Alteração guardada neste aparelho. Aguardando confirmação do servidor.');
  // A sync already past its send loop would leave this operation waiting for the next poll.
  if(refreshPromise)refreshAgain=true;
  void guarded(()=>refresh(true));
@@ -176,7 +176,7 @@ async function createSessionConfirmed(fields){
   if(!op)return id;
   if(op.error)throw Error(op.error);
  }
- throw Error('N�o foi poss�vel enviar o novo treino agora. Ele ficou pendente neste aparelho; vincule de novo quando houver conex�o.');
+ throw Error('Não foi possível enviar o novo treino agora. Ele ficou pendente neste aparelho; vincule de novo quando houver conexão.');
 }
 function check(result){if(result.error)throw result.error;return result.data;}
 async function paged(table,setup){
@@ -187,8 +187,8 @@ async function refresh(send=true){
  const uid=user?.id,gid=group,gen=generation;
  if(!uid||!gid)return;
  refreshPromise=lock('treinos-sync-'+uid,async()=>{
-  if(!navigator.onLine){message('Sem internet - exibindo a �ltima c�pia deste aparelho. Altera��es ficam pendentes.');render();return;}
-  syncing=true;message('Sincronizando agenda.',false,true);
+  if(!navigator.onLine){message('Sem internet — exibindo a última cópia deste aparelho. Alterações ficam pendentes.');render();return;}
+  syncing=true;message('Sincronizando agenda…',false,true);
   const current=()=>user?.id===uid&&generation===gen;
   if(send){
    while(current()){
@@ -218,7 +218,7 @@ async function refresh(send=true){
   if(!current())return;
   members=ms;base={sessions,results};write(snapshotKey(uid),{group:gid,members,base,savedAt:new Date().toISOString()});
   render();const pending=queue(uid);
-  message(pending.length?`${pending.length} opera��o(�es) aguardando envio ou revis�o.`:'Agenda atualizada. Todas as altera��es foram confirmadas.',pending.some(o=>o.error),!pending.length);
+  message(pending.length?`${pending.length} operação(ões) aguardando envio ou revisão.`:'Agenda atualizada. Todas as alterações foram confirmadas.',pending.some(o=>o.error),!pending.length);
  }).finally(()=>{
   refreshPromise=null;syncing=false;updateSync();
   if(refreshAgain){refreshAgain=false;if(user?.id===uid&&navigator.onLine)void guarded(()=>refresh(true));}
@@ -236,14 +236,14 @@ async function handleSession(session){
  const gen=generation;
  if(!navigator.onLine){
   const saved=read(snapshotKey(uid),null);
-  if(saved){group=saved.group;members=saved.members;base=saved.base;showPanel('app');render();message('Sem internet - �ltima c�pia neste aparelho. O acesso ser� revalidado ao conectar.');return;}
-  showPanel('access');message('Conecte-se � internet para verificar seu acesso.',true);return;
+  if(saved){group=saved.group;members=saved.members;base=saved.base;showPanel('app');render();message('Sem internet — última cópia neste aparelho. O acesso será revalidado ao conectar.');return;}
+  showPanel('access');message('Conecte-se à internet para verificar seu acesso.',true);return;
  }
- message('Verificando seu acesso ao grupo.');
+ message('Verificando seu acesso ao grupo…');
  check(await client.rpc('claim_training_invitation'));
  const membership=check(await client.from('training_members').select('*').eq('user_id',uid).order('created_at').limit(1));
  if(gen!==generation)return;
- if(!membership.length){localStorage.removeItem(snapshotKey(uid));showPanel('access');message('E-mail sem autoriza��o para o grupo ou confirma��o pendente.');return;}
+ if(!membership.length){localStorage.removeItem(snapshotKey(uid));showPanel('access');message('E-mail sem autorização para o grupo ou confirmação pendente.');return;}
  if(previousRefresh)await previousRefresh.catch(()=>{});if(gen!==generation)return;group=membership[0].group_id;showPanel('app');await refresh(true);await loadAdminPanel(gen);await stravaUI?.load();
 }
 async function loadAdminPanel(gen){
@@ -256,7 +256,7 @@ async function loadAdminPanel(gen){
   const container=$('adminStudents');
   for(const student of students){
    const row=document.createElement('div');row.className='actions';
-   const label=document.createElement('span');label.textContent=student.display_name+(student.status==='pendente'?' � aguardando cadastro':'');
+   const label=document.createElement('span');label.textContent=student.display_name+(student.status==='pendente'?' — aguardando cadastro':'');
    row.append(label);
    if(student.user_id&&members.some(m=>m.user_id===student.user_id)){
     const button=document.createElement('button');button.type='button';button.className='secondary';
@@ -267,40 +267,40 @@ async function loadAdminPanel(gen){
    container.append(row);
   }
   panel.hidden=false;
- }catch(error){if(gen===generation)message('N�o foi poss�vel carregar a administra��o: '+errorText(error),true);}
+ }catch(error){if(gen===generation)message('Não foi possível carregar a administração: '+errorText(error),true);}
 }
-function setAuthMode(mode){authMode=mode;$('authTitle').textContent=({login:'Sua agenda de treinos',signup:'Criar minha conta',recover:'Recuperar senha',password:'Definir nova senha'})[mode];$('authSubmit').textContent=({login:'Entrar',signup:'Cadastrar',recover:'Enviar link de recupera��o',password:'Salvar nova senha'})[mode];$('passwordLabel').hidden=mode==='recover';$('password').required=mode!=='recover';$('password').autocomplete=mode==='login'?'current-password':'new-password';$('email').parentElement.hidden=mode==='password';$('email').required=mode!=='password';$('signup').hidden=mode!=='login';$('recover').hidden=mode!=='login';$('backLogin').hidden=mode==='login'||mode==='password';$('authMessage').textContent='';}
+function setAuthMode(mode){authMode=mode;$('authTitle').textContent=({login:'Sua agenda de treinos',signup:'Criar minha conta',recover:'Recuperar senha',password:'Definir nova senha'})[mode];$('authSubmit').textContent=({login:'Entrar',signup:'Cadastrar',recover:'Enviar link de recuperação',password:'Salvar nova senha'})[mode];$('passwordLabel').hidden=mode==='recover';$('password').required=mode!=='recover';$('password').autocomplete=mode==='login'?'current-password':'new-password';$('email').parentElement.hidden=mode==='password';$('email').required=mode!=='password';$('signup').hidden=mode!=='login';$('recover').hidden=mode!=='login';$('backLogin').hidden=mode==='login'||mode==='password';$('authMessage').textContent='';}
 function openSession(id,date){
- const s=view().sessions.find(s=>s.id===id);formVersion=s?.version||0;$('sessionForm').reset();$('sessionTitle').textContent=s?'Editar treino':'Novo treino';$('sessionId').value=s?.id||'';const today=isoLocal(new Date()),inWeek=today>=isoLocal(week)&&today<=isoLocal(addDays(week,6));$('trainingDate').value=s?.training_date||date||(inWeek?today:isoLocal(week));$('periodInput').value=s?.period||'N�o definido';$('titleInput').value=s?.title||'';$('descriptionInput').value=s?.description||'';$('plannedInput').value=s?.planned_km??'';$('stateInput').value=s?.state||'planned';$('targets').innerHTML=members.map(m=>`<label><input type="checkbox" value="${m.user_id}" ${(s?s.target_user_ids.includes(m.user_id):m.user_id===viewing)?'checked':''}>${esc(m.display_name)}</label>`).join('');$('sessionDialog').showModal();
+ const s=view().sessions.find(s=>s.id===id);formVersion=s?.version||0;$('sessionForm').reset();$('sessionTitle').textContent=s?'Editar treino':'Novo treino';$('sessionId').value=s?.id||'';const today=isoLocal(new Date()),inWeek=today>=isoLocal(week)&&today<=isoLocal(addDays(week,6));$('trainingDate').value=s?.training_date||date||(inWeek?today:isoLocal(week));$('periodInput').value=s?.period||'Não definido';$('titleInput').value=s?.title||'';$('descriptionInput').value=s?.description||'';$('plannedInput').value=s?.planned_km??'';$('stateInput').value=s?.state||'planned';$('targets').innerHTML=members.map(m=>`<label><input type="checkbox" value="${m.user_id}" ${(s?s.target_user_ids.includes(m.user_id):m.user_id===viewing)?'checked':''}>${esc(m.display_name)}</label>`).join('');$('sessionDialog').showModal();
 }
 function openResult(id){const v=view(),s=v.sessions.find(s=>s.id===id),r=v.results.find(r=>r.session_id===id&&r.user_id===user.id);if(!s)return;resultVersion=r?.version||0;$('resultForm').reset();$('resultSession').value=id;$('resultTitle').textContent=s.title;$('resultStatus').value=r?.status||'done';$('actualInput').value=r?.actual_km??'';$('durationInput').value=durationText(r?.duration_seconds);$('notesInput').value=r?.notes||'';previewPace();$('resultDialog').showModal();}
 function previewPace(){try{$('pacePreview').textContent='Pace: '+paceText(numberOrNull($('actualInput').value),durationSeconds($('durationInput').value));}catch{$('pacePreview').textContent='Pace: informe o tempo como 00:45:30.';}}
 function exportCloud(){if(!user)return;download({version:2,exportedAt:new Date().toISOString(),group,user_id:user.id,members,...base,pending:queue(user.id)},'backup-agenda-'+isoLocal(new Date())+'.json');}
-function exportLegacy(){const data=read(LEGACY_KEY,null);if(!data)throw Error('N�o h� treinos antigos guardados neste navegador. Use o aparelho onde registrou os treinos.');download({version:1,items:data},'backup-local-treinos-'+isoLocal(new Date())+'.json');}
+function exportLegacy(){const data=read(LEGACY_KEY,null);if(!data)throw Error('Não há treinos antigos guardados neste navegador. Use o aparelho onde registrou os treinos.');download({version:1,items:data},'backup-local-treinos-'+isoLocal(new Date())+'.json');}
 async function importLegacy(data){
  if(!user||!group)throw Error('Entre no grupo para importar.');
- const items=validateLegacy(data);if(!items.length)throw Error('Este backup est� vazio.');
+ const items=validateLegacy(data);if(!items.length)throw Error('Este backup está vazio.');
  const bodies=await legacyOperations(items,group,members,user.id),v=view();
  const newSessions=bodies.filter(b=>b.kind==='import'&&!v.sessions.some(s=>s.id===b.data.id));
  const results=bodies.filter(b=>b.kind==='result'&&!v.results.some(r=>r.session_id===b.data.session_id&&r.user_id===user.id));
- if(!newSessions.length&&!results.length){message('Este backup j� consta na agenda. Nenhuma duplica��o foi criada.');return;}
- if(!confirm(`Importar ${newSessions.length} treino(s) e ${results.length} resultado(s) somente para voc�?\n\n"Ambos" significa Ezequiel e Bruna. A conclus�o n�o ser� atribu�da ao outro atleta. Os dados locais continuar�o intactos. Exporte o backup antes de continuar.`))return;
+ if(!newSessions.length&&!results.length){message('Este backup já consta na agenda. Nenhuma duplicação foi criada.');return;}
+ if(!confirm(`Importar ${newSessions.length} treino(s) e ${results.length} resultado(s) somente para você?\n\n“Ambos” significa Ezequiel e Bruna. A conclusão não será atribuída ao outro atleta. Os dados locais continuarão intactos. Exporte o backup antes de continuar.`))return;
  // Keep source order: create each session before its own result.
  const needed=bodies.filter(b=>newSessions.includes(b)||results.includes(b));await enqueueMany(needed);
 }
 
 $('signup').onclick=()=>setAuthMode('signup');$('recover').onclick=()=>setAuthMode('recover');$('backLogin').onclick=()=>setAuthMode('login');
 $('authForm').onsubmit=e=>{e.preventDefault();void guarded(async()=>{
- if(!client)throw Error('N�o foi poss�vel carregar o servi�o de login. Conecte-se � internet e recarregue.');
+ if(!client)throw Error('Não foi possível carregar o serviço de login. Conecte-se à internet e recarregue.');
  const email=$('email').value.trim(),password=$('password').value,redirectTo=location.origin+location.pathname;
- if(authMode==='recover'){check(await client.auth.resetPasswordForEmail(email,{redirectTo}));$('authMessage').textContent='Se o e-mail estiver cadastrado, voc� receber� um link para recuperar a senha.';}
+ if(authMode==='recover'){check(await client.auth.resetPasswordForEmail(email,{redirectTo}));$('authMessage').textContent='Se o e-mail estiver cadastrado, você receberá um link para recuperar a senha.';}
  else if(authMode==='password'){check(await client.auth.updateUser({password}));setAuthMode('login');await handleSession((await client.auth.getSession()).data.session);message('Senha atualizada.');}
- else if(authMode==='signup'){const data=check(await client.auth.signUp({email,password,options:{emailRedirectTo:redirectTo}}));$('authMessage').textContent='Cadastro solicitado. Verifique seu e-mail e confirme a conta. O grupo exige autoriza��o.';if(data.session)await handleSession(data.session);}
+ else if(authMode==='signup'){const data=check(await client.auth.signUp({email,password,options:{emailRedirectTo:redirectTo}}));$('authMessage').textContent='Cadastro solicitado. Verifique seu e-mail e confirme a conta. O grupo exige autorização.';if(data.session)await handleSession(data.session);}
  else {const data=check(await client.auth.signInWithPassword({email,password}));await handleSession(data.session);}
  $('password').value='';
 },$('authSubmit'));};
 async function logout(){
- if(user&&queue(user.id).length&&!confirm('H� altera��es pendentes neste aparelho. Elas ser�o preservadas para esta conta. Deseja sair?'))return;
+ if(user&&queue(user.id).length&&!confirm('Há alterações pendentes neste aparelho. Elas serão preservadas para esta conta. Deseja sair?'))return;
  const uid=user?.id;check(await client.auth.signOut({scope:'local'}));if(uid)localStorage.removeItem(snapshotKey(uid));await handleSession(null);for(const d of document.querySelectorAll('dialog[open]'))d.close();setAuthMode('login');
 }
 $('logout').onclick=$('accessLogout').onclick=()=>guarded(logout);
@@ -312,10 +312,10 @@ const planShow=step=>{$('planStep1').hidden=step!==1;$('planStep2').hidden=step!
 $('pastePlan').onclick=()=>{$('planText').value='';$('planError').textContent='';planItems=[];planShow(1);$('planDialog').showModal();};
 $('planReview').onclick=()=>{try{
  const {items,skipped}=parsePlan($('planText').value,view().sessions);
- if(!items.length)throw Error('Todos os treinos do plano j� constam na agenda. Nada a criar.');
+ if(!items.length)throw Error('Todos os treinos do plano já constam na agenda. Nada a criar.');
  planItems=items;$('planError').textContent='';
- $('planSummary').textContent=`${items.length} treino(s) a criar${skipped.length?` � ${skipped.length} j� existente(s) na agenda, ignorado(s)`:''}.`;
- $('planList').innerHTML=items.map(x=>`<li><strong>${esc(x.title)}</strong><small>${esc(x.training_date.split('-').reverse().join('/'))} � ${esc(x.period)}${x.planned_km==null?'':' � '+esc(fmtKm(x.planned_km))+' km'}</small>${x.description?`<small>${esc(x.description)}</small>`:''}</li>`).join('');
+ $('planSummary').textContent=`${items.length} treino(s) a criar${skipped.length?` · ${skipped.length} já existente(s) na agenda, ignorado(s)`:''}.`;
+ $('planList').innerHTML=items.map(x=>`<li><strong>${esc(x.title)}</strong><small>${esc(x.training_date.split('-').reverse().join('/'))} · ${esc(x.period)}${x.planned_km==null?'':' · '+esc(fmtKm(x.planned_km))+' km'}</small>${x.description?`<small>${esc(x.description)}</small>`:''}</li>`).join('');
  $('planTargets').innerHTML=members.map(m=>`<label><input type="checkbox" value="${esc(m.user_id)}" ${m.user_id===viewing?'checked':''}>${esc(m.display_name)}</label>`).join('');
  planShow(2);
 }catch(e){$('planError').textContent=errorText(e);}};
@@ -332,7 +332,7 @@ $('rankPeriod').onclick=e=>{const b=e.target.closest('[data-rank]');if(b){rankRa
 // A day with workouts scrolls into view; an empty day starts a new workout on that date.
 $('strip').onclick=e=>{const b=e.target.closest('[data-day]');if(!b)return;const el=document.getElementById('day-'+b.dataset.day);if(el)el.scrollIntoView({block:'start',behavior:'smooth'});else openSession(null,b.dataset.day);};
 document.addEventListener('click',e=>{for(const menu of document.querySelectorAll('.menu[open]'))if(!menu.contains(e.target)||e.target.closest('.menu button'))menu.open=false;});
-$('days').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.edit)openSession(b.dataset.edit);if(b.dataset.result)openResult(b.dataset.result);if(b.dataset.delete)void guarded(async()=>{const s=view().sessions.find(s=>s.id===b.dataset.delete);if(s&&confirm('Excluir este treino da agenda de todos? Os resultados tamb�m deixar�o de aparecer na agenda.'))await enqueueMany([{kind:'delete',version:s.version,data:{id:s.id}}]);});};
+$('days').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.edit)openSession(b.dataset.edit);if(b.dataset.result)openResult(b.dataset.result);if(b.dataset.delete)void guarded(async()=>{const s=view().sessions.find(s=>s.id===b.dataset.delete);if(s&&confirm('Excluir este treino da agenda de todos? Os resultados também deixarão de aparecer na agenda.'))await enqueueMany([{kind:'delete',version:s.version,data:{id:s.id}}]);});};
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>$(b.dataset.close).close());
 $('sessionForm').onsubmit=e=>{e.preventDefault();void guarded(async()=>{const id=$('sessionId').value||crypto.randomUUID();const data={id,group_id:group,training_date:$('trainingDate').value,period:$('periodInput').value,title:$('titleInput').value.trim(),description:$('descriptionInput').value.trim(),planned_km:numberOrNull($('plannedInput').value),state:$('stateInput').value,target_user_ids:Array.from($('targets').querySelectorAll('input:checked'),x=>x.value)};if(!data.target_user_ids.length)throw Error("Selecione pelo menos uma pessoa para o treino.");if(!data.title)throw Error('Informe o nome do treino.');await enqueueMany([{kind:formVersion?'update':'create',version:formVersion,data}]);$('sessionDialog').close();},e.submitter);};
 $('actualInput').oninput=$('durationInput').oninput=previewPace;
@@ -340,18 +340,18 @@ $('resultForm').onsubmit=e=>{e.preventDefault();void guarded(async()=>{const dat
 $('queuePanel').onclick=e=>{
  if(e.target.closest('#sendPending')){void guarded(async()=>{await editQueue(user.id,q=>q.map(({error,...op})=>op));await refresh(true);},$('sendPending'));return;}
  if(e.target.closest('#backupPending')){exportCloud();return;}
- const id=e.target.closest('[data-discard]')?.dataset.discard;if(id)void guarded(async()=>{if(!confirm('Descartar esta opera��o pendente? Exporte primeiro se quiser preservar o conte�do. Opera��es posteriores dependentes poder�o precisar de revis�o.'))return;await editQueue(user.id,q=>q.filter(o=>o.id!==id));await refresh(true);render();});};
+ const id=e.target.closest('[data-discard]')?.dataset.discard;if(id)void guarded(async()=>{if(!confirm('Descartar esta operação pendente? Exporte primeiro se quiser preservar o conteúdo. Operações posteriores dependentes poderão precisar de revisão.'))return;await editQueue(user.id,q=>q.filter(o=>o.id!==id));await refresh(true);render();});};
 $('exportLegacy').onclick=()=>guarded(exportLegacy);$('exportCloud').onclick=()=>guarded(exportCloud);$('migrate').onclick=()=>guarded(()=>importLegacy(read(LEGACY_KEY,null)),$('migrate'));$('importBtn').onclick=()=>$('importFile').click();$('importFile').onchange=e=>guarded(async()=>{const file=e.target.files[0];try{if(!file)return;if(file.size>2*1024*1024)throw Error('Arquivo maior que 2 MB.');await importLegacy(JSON.parse(await file.text()));}finally{e.target.value='';}});
-window.addEventListener('online',()=>guarded(async()=>{if(user&&!group)await handleSession((await client.auth.getSession()).data.session);else await refresh(true);}));window.addEventListener('offline',()=>{message('Sem internet - altera��es ficam pendentes neste aparelho.');render();});
+window.addEventListener('online',()=>guarded(async()=>{if(user&&!group)await handleSession((await client.auth.getSession()).data.session);else await refresh(true);}));window.addEventListener('offline',()=>{message('Sem internet — alterações ficam pendentes neste aparelho.');render();});
 window.addEventListener('storage',e=>{if(user&&e.key===queueKey(user.id)){render();void guarded(()=>refresh(true));}});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')void guarded(async()=>{await refresh(true);await stravaUI?.refreshAuto();});});setInterval(()=>{if(!document.hidden&&navigator.onLine)void guarded(async()=>{await refresh(true);await stravaUI?.refreshAuto();});},20000);
 
 // Keep shell versions coherent: an installed worker activates only after a user action.
-if('serviceWorker' in navigator){const controlledAtLoad=Boolean(navigator.serviceWorker.controller);navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(reg=>{const offer=()=>{if(reg.waiting){$('updateApp').hidden=false;$('updateApp').onclick=()=>{if(user&&queue(user.id).length&&!confirm('Atualizar agora? Suas pend�ncias ser�o preservadas.'))return;reg.waiting.postMessage({type:'ACTIVATE'});};}};offer();reg.addEventListener('updatefound',()=>reg.installing?.addEventListener('statechange',offer));navigator.serviceWorker.addEventListener('controllerchange',()=>{if(controlledAtLoad&&authMode!=='password')location.reload();});}).catch(()=>{$('pwaMessage').textContent='N�o foi poss�vel preparar o uso offline. A agenda continua dispon�vel com internet.';});}
+if('serviceWorker' in navigator){const controlledAtLoad=Boolean(navigator.serviceWorker.controller);navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(reg=>{const offer=()=>{if(reg.waiting){$('updateApp').hidden=false;$('updateApp').onclick=()=>{if(user&&queue(user.id).length&&!confirm('Atualizar agora? Suas pendências serão preservadas.'))return;reg.waiting.postMessage({type:'ACTIVATE'});};}};offer();reg.addEventListener('updatefound',()=>reg.installing?.addEventListener('statechange',offer));navigator.serviceWorker.addEventListener('controllerchange',()=>{if(controlledAtLoad&&authMode!=='password')location.reload();});}).catch(()=>{$('pwaMessage').textContent='Não foi possível preparar o uso offline. A agenda continua disponível com internet.';});}
 let installPrompt=null;window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e;$('installBtn').hidden=false;});$('installBtn').onclick=async()=>{if(installPrompt){await installPrompt.prompt();installPrompt=null;$('installBtn').hidden=true;}};
 
 try{
- if(!window.supabase)throw Error('N�o foi poss�vel carregar o servi�o de login. Verifique a internet e recarregue.');
+ if(!window.supabase)throw Error('Não foi possível carregar o serviço de login. Verifique a internet e recarregue.');
  const incoming=new URLSearchParams(location.hash.slice(1));
  const needsPassword=['recovery','invite'].includes(incoming.get('type'));
  if(needsPassword)setAuthMode('password');
@@ -360,7 +360,7 @@ try{
  stravaUI=setupStrava({isVisible:()=>tab==='strava',getSharing:()=>Boolean(members.find(m=>m.user_id===user?.id)?.strava_shared_at),setSharing:async share=>{check(await client.rpc('set_strava_sharing',{p_share:share}));await refresh(true);},client,getUser:()=>user,getSnapshot:view,refresh:()=>refresh(true),getMembers:()=>members,createSession:createSessionConfirmed,oauthReturn:stravaReturn});
  client.auth.onAuthStateChange((event,session)=>{setTimeout(()=>{if(event==='PASSWORD_RECOVERY'){generation++;user=session.user;group=null;showPanel('auth');setAuthMode('password');message('Defina sua nova senha.');}else if(authMode!=='password')void guarded(()=>handleSession(session));},0);});
  const {data,error}=await client.auth.getSession();if(error)throw error;
- if(needsPassword&&data.session){user=data.session.user;showPanel('auth');setAuthMode('password');message('Defina sua nova senha.');}else {setAuthMode('login');await handleSession(data.session);if(incoming.get('error'))message('Este link de acesso expirou ou j� foi utilizado. Solicite um novo link em Esqueci a senha.',true);}
+ if(needsPassword&&data.session){user=data.session.user;showPanel('auth');setAuthMode('password');message('Defina sua nova senha.');}else {setAuthMode('login');await handleSession(data.session);if(incoming.get('error'))message('Este link de acesso expirou ou já foi utilizado. Solicite um novo link em Esqueci a senha.',true);}
 }catch(e){setAuthMode('login');message(errorText(e),true);}
 
 
