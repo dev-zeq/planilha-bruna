@@ -7,7 +7,9 @@ const stravaReturn=takeStravaReturn();
 const $=id=>document.getElementById(id);
 const URL_API='https://hzcqlygvzxxnvpywzppp.supabase.co';
 const PUBLIC_KEY='sb_publishable_CVtGBZ41EnVTtVsD4yu-Ug_AdiK2J-l';
-let stravaUI=null;let client,user=null,group=null,members=[],base={sessions:[],results:[]},week=monday(),viewing=null,tab='week',rankRange='week',scrollToToday=false,syncing=false,refreshAgain=false,generation=0,refreshPromise=null,authMode='login',formVersion=0,resultVersion=0;
+const STRAVA_ORIGINS=['https://treinos.paceplus.app'];
+const stravaAvailable=STRAVA_ORIGINS.includes(location.origin)||['127.0.0.1','localhost'].includes(location.hostname);
+let isAdmin=false;let stravaUI=null;let client,user=null,group=null,members=[],base={sessions:[],results:[]},week=monday(),viewing=null,tab='week',rankRange='week',scrollToToday=false,syncing=false,refreshAgain=false,generation=0,refreshPromise=null,authMode='login',formVersion=0,resultVersion=0;
 const snapshotKey=uid=>`treinos:cloud:v2:${uid}`;
 const queueKey=uid=>`treinos:queue:v2:${uid}`;
 const read=(key,fallback)=>{const raw=localStorage.getItem(key);return raw===null?fallback:JSON.parse(raw);};
@@ -230,7 +232,7 @@ async function handleSession(session){
  const uid=session?.user?.id;
  if(uid===user?.id&&group)return;
  $('adminPanel').hidden=true;$('adminStudents').replaceChildren();
- generation++;stravaUI?.reset();const previousRefresh=refreshPromise;user=session?.user||null;group=null;members=[];base={sessions:[],results:[]};viewing=null;scrollToToday=true;setTab('week');
+ generation++;stravaUI?.reset();applyRole(false);const previousRefresh=refreshPromise;user=session?.user||null;group=null;members=[];base={sessions:[],results:[]};viewing=null;scrollToToday=true;setTab('week');
  setHTML($('days'),'');setHTML($('queuePanel'),'');updateSync();$('email').value='';$('password').value='';
  if(!user){showPanel('auth');message('Entre para acessar a agenda compartilhada.');return;}
  const gen=generation;
@@ -246,12 +248,19 @@ async function handleSession(session){
  if(!membership.length){localStorage.removeItem(snapshotKey(uid));showPanel('access');message('E-mail sem autorização para o grupo ou confirmação pendente.');return;}
  if(previousRefresh)await previousRefresh.catch(()=>{});if(gen!==generation)return;group=membership[0].group_id;showPanel('app');await refresh(true);await loadAdminPanel(gen);await stravaUI?.load();
 }
+function applyRole(admin){
+ isAdmin=admin;
+ $('tabs').querySelector('[data-tab="rank"]').hidden=!admin;
+ $('backupNote').hidden=!admin;
+ if(!admin&&tab==='rank')setTab('week');
+}
 async function loadAdminPanel(gen){
- const panel=$('adminPanel');panel.hidden=true;$('adminStudents').replaceChildren();
+ const panel=$('adminPanel');panel.hidden=true;$('adminStudents').replaceChildren();applyRole(false);
  if(!client||!user||!group)return;
  try{
   const service=makeAdminService(client);
-  if(!await service.isAdmin()||gen!==generation)return;
+  const admin=await service.isAdmin();if(gen!==generation)return;
+  applyRole(admin);if(!admin)return;
   const students=await service.students();if(gen!==generation)return;
   const container=$('adminStudents');
   for(const student of students){
@@ -269,6 +278,14 @@ async function loadAdminPanel(gen){
   panel.hidden=false;
  }catch(error){if(gen===generation)message('Não foi possível carregar a administração: '+errorText(error),true);}
 }
+$('studentForm').onsubmit=e=>{e.preventDefault();void guarded(async()=>{
+ if(!client||!isAdmin)throw Error('Acesso restrito a administradores.');
+ const name=$('studentName').value.trim();
+ await makeAdminService(client).authorizeStudent(name,$('studentEmail').value);
+ $('studentForm').reset();
+ message('Acesso autorizado. Peça para '+name+' criar a conta com o e-mail informado e confirmar pelo link recebido.');
+ await loadAdminPanel(generation);
+},$('studentSubmit'));};
 function setAuthMode(mode){authMode=mode;$('authTitle').textContent=({login:'Sua agenda de treinos',signup:'Criar minha conta',recover:'Recuperar senha',password:'Definir nova senha'})[mode];$('authSubmit').textContent=({login:'Entrar',signup:'Cadastrar',recover:'Enviar link de recuperação',password:'Salvar nova senha'})[mode];$('passwordLabel').hidden=mode==='recover';$('password').required=mode!=='recover';$('password').autocomplete=mode==='login'?'current-password':'new-password';$('email').parentElement.hidden=mode==='password';$('email').required=mode!=='password';$('signup').hidden=mode!=='login';$('recover').hidden=mode!=='login';$('backLogin').hidden=mode==='login'||mode==='password';$('authMessage').textContent='';}
 function openSession(id,date){
  const s=view().sessions.find(s=>s.id===id);formVersion=s?.version||0;$('sessionForm').reset();$('sessionTitle').textContent=s?'Editar treino':'Novo treino';$('sessionId').value=s?.id||'';const today=isoLocal(new Date()),inWeek=today>=isoLocal(week)&&today<=isoLocal(addDays(week,6));$('trainingDate').value=s?.training_date||date||(inWeek?today:isoLocal(week));$('periodInput').value=s?.period||'Não definido';$('titleInput').value=s?.title||'';$('descriptionInput').value=s?.description||'';$('plannedInput').value=s?.planned_km??'';$('stateInput').value=s?.state||'planned';$('targets').innerHTML=members.map(m=>`<label><input type="checkbox" value="${m.user_id}" ${(s?s.target_user_ids.includes(m.user_id):m.user_id===viewing)?'checked':''}>${esc(m.display_name)}</label>`).join('');$('sessionDialog').showModal();
@@ -357,7 +374,8 @@ try{
  if(needsPassword)setAuthMode('password');
  // The SDK's default session lock waits without limit, so a frozen window could block every request.
  client=window.supabase.createClient(URL_API,PUBLIC_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,lock:(name,_acquireTimeout,fn)=>lockWithTakeover(name,fn)},global:{fetch:(url,options={})=>fetch(url,{...options,signal:options.signal||AbortSignal.timeout(15000)})}});
- stravaUI=setupStrava({isVisible:()=>tab==='strava',getSharing:()=>Boolean(members.find(m=>m.user_id===user?.id)?.strava_shared_at),setSharing:async share=>{check(await client.rpc('set_strava_sharing',{p_share:share}));await refresh(true);},client,getUser:()=>user,getSnapshot:view,refresh:()=>refresh(true),getMembers:()=>members,createSession:createSessionConfirmed,oauthReturn:stravaReturn});
+ if(!stravaAvailable)$('tabs').querySelector('[data-tab="strava"]').hidden=true;
+ if(stravaAvailable)stravaUI=setupStrava({isVisible:()=>tab==='strava',getSharing:()=>Boolean(members.find(m=>m.user_id===user?.id)?.strava_shared_at),setSharing:async share=>{check(await client.rpc('set_strava_sharing',{p_share:share}));await refresh(true);},client,getUser:()=>user,getSnapshot:view,refresh:()=>refresh(true),getMembers:()=>members,createSession:createSessionConfirmed,oauthReturn:stravaReturn});
  client.auth.onAuthStateChange((event,session)=>{setTimeout(()=>{if(event==='PASSWORD_RECOVERY'){generation++;user=session.user;group=null;showPanel('auth');setAuthMode('password');message('Defina sua nova senha.');}else if(authMode!=='password')void guarded(()=>handleSession(session));},0);});
  const {data,error}=await client.auth.getSession();if(error)throw error;
  if(needsPassword&&data.session){user=data.session.user;showPanel('auth');setAuthMode('password');message('Defina sua nova senha.');}else {setAuthMode('login');await handleSession(data.session);if(incoming.get('error'))message('Este link de acesso expirou ou já foi utilizado. Solicite um novo link em Esqueci a senha.',true);}

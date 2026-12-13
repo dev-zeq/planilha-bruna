@@ -1,4 +1,4 @@
--- Real Postgres roles + distinct auth.uid(), all fixtures rolled back.
+-- OBSOLETO desde 2026-12-12: valida a agenda compartilhada anterior (todos leem tudo). Ver tests/student-isolation-rls.sql e tests/coach-individual-rls.sql.
 begin;
 insert into auth.users(id,email,email_confirmed_at) values
  ('10000000-0000-4000-8000-000000000001','athlete-a@example.invalid',now()),
