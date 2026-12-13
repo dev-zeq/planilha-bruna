@@ -135,20 +135,16 @@ function renderRank(){
  if(rankRange==='week'){const start=monday();from=isoLocal(start);to=isoLocal(addDays(start,6));label='Semana de '+weekLabel(start,addDays(start,6));}
  else if(rankRange==='month'){from=isoLocal(new Date(year,now.getMonth(),1));to=isoLocal(new Date(year,now.getMonth()+1,0));label=cap(monthLong.format(now))+' de '+year;}
  else{from=year+'-01-01';to=year+'-12-31';label='Ano de '+year;}
- const dates=new Map(v.sessions.map(s=>[s.id,s.training_date]));
- const rows=members.map(m=>{
-  let km=0,count=0;
-  for(const r of v.results){
-   const date=dates.get(r.session_id);
-   if(r.user_id!==m.user_id||r.status!=='done'||!date||date<from||date>to)continue;
-   km+=Number(r.actual_km)||0;count++;
-  }
-  return {m,km,count};
- }).sort((a,b)=>b.km-a.km||b.count-a.count||a.m.display_name.localeCompare(b.m.display_name));
- const max=Math.max(0,...rows.map(r=>r.km));
  for(const b of $('rankPeriod').querySelectorAll('button')){b.classList.toggle('active',b.dataset.rank===rankRange);b.setAttribute('aria-pressed',b.dataset.rank===rankRange);}
  $('rankLabel').textContent=label;
- setHTML($('rankList'),rows.map((r,i)=>`<li class="${r.m.user_id===user.id?'me':''}${i<3?' rank-'+(i+1):''}"><span class="pos">${i+1}</span><strong class="rank-name">${esc(r.m.display_name)}${r.m.user_id===user.id?' <span class="me-tag">Você</span>':''}</strong><span class="km">${fmtKm(r.km)} km</span><div class="progress"><div style="width:${max?Math.round(r.km/max*100):0}%"></div></div><small>${r.count} treino${r.count===1?'':'s'} concluído${r.count===1?'':'s'}</small></li>`).join(''));
+ const rows=(isAdmin?members:members.filter(m=>m.user_id===user.id)).map(m=>{
+  const sessions=v.sessions.filter(s=>s.training_date>=from&&s.training_date<=to&&(!s.target_user_ids.length||s.target_user_ids.includes(m.user_id)));
+  const results=sessions.map(s=>v.results.find(r=>r.session_id===s.id&&r.user_id===m.user_id)).filter(Boolean);
+  const done=results.filter(r=>r.status==='done');
+  return {m,total:sessions.length,done:done.length,km:done.reduce((n,r)=>n+(Number(r.actual_km)||0),0)};
+ }).sort((a,b)=>a.m.display_name.localeCompare(b.m.display_name));
+ setHTML($('rankList'),rows.map(({m,total,done,km})=>'<li class="note"><strong>'+esc(isAdmin?m.display_name:'Minha evolução')+'</strong><p>'+done+' de '+total+' treinos com conclusão visível</p><p>'+fmtKm(km)+' km registrados</p>'+(isAdmin?'<button type="button" class="secondary" data-evo-user="'+esc(m.user_id)+'">Ver planilha</button>':'')+'</li>').join(''));
+ $('evolutionHint').textContent=isAdmin?'Os dados exibidos dependem do que cada aluno registrou e compartilhou.':'Resumo dos treinos e resultados disponíveis na sua conta.';
 }
 function setTab(name){
  tab=name;
@@ -252,9 +248,9 @@ async function handleSession(session){
 }
 function applyRole(admin){
  isAdmin=admin;
- $('tabs').querySelector('[data-tab="rank"]').hidden=!admin;
+ $('rankTabLabel').textContent=admin?'Alunos':'Evolução';
  $('backupNote').hidden=!admin;
- if(!admin&&tab==='rank')setTab('week');
+
 }
 async function loadAdminPanel(gen){
  const panel=$('adminPanel');panel.hidden=true;$('adminStudents').replaceChildren();applyRole(false);
@@ -348,6 +344,7 @@ $('returnOwn').onclick=()=>{viewing=user.id;render();};
 $('filters').onclick=e=>{const b=e.target.closest('[data-filter]');if(b){viewing=b.dataset.filter;render();}};
 setupPace();
 $('tabs').onclick=e=>{const b=e.target.closest('[data-tab]');if(b)setTab(b.dataset.tab);};
+$('rankList').onclick=e=>{const b=e.target.closest('[data-evo-user]');if(isAdmin&&b&&members.some(m=>m.user_id===b.dataset.evoUser)){viewing=b.dataset.evoUser;setTab('week');render();}};
 $('rankPeriod').onclick=e=>{const b=e.target.closest('[data-rank]');if(b){rankRange=b.dataset.rank;renderRank();}};
 // A day with workouts scrolls into view; an empty day starts a new workout on that date.
 $('strip').onclick=e=>{const b=e.target.closest('[data-day]');if(!b)return;const el=document.getElementById('day-'+b.dataset.day);if(el)el.scrollIntoView({block:'start',behavior:'smooth'});else openSession(null,b.dataset.day);};
