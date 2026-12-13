@@ -596,3 +596,10 @@ A cada alteração, atualizar: **data, arquivos/área alterados, mudanças reali
   - Opcional: hook de Auth "Before User Created" para recusar cadastros não autorizados (hoje a conta pode ser criada, mas fica sem acesso a nenhum dado até ser autorizada e confirmada).
   - Proteção contra senhas vazadas está desligada (recurso do plano Pro); senha mínima no servidor é 6 (o app exige 8).
   - Alunos podem criar os próprios treinos (somente para si), por decisão de projeto.
+
+
+## 2026-12-13 — Início da evolução e visão de alunos
+
+- Branch `feat/evolucao-alunos`, PR de rascunho #20. A aba de ranking passa a mostrar resumo por atleta aos administradores e evolução individual aos alunos, com filtros semana/mês/ano e abertura da planilha pela administração.
+- Resumo usa sessões e resultados visíveis pelas permissões existentes; resultados Strava não compartilhados podem não aparecer ao administrador. Não implementados histórico detalhado, objetivos e próximas provas; métricas e compartilhamento Strava dependem de revisão das regras de uso.
+- Testes automatizados e cenário de navegador passaram no commit `982e11f`. Sem mudanças de banco, sem publicação na main. Validar experiência real e acesso individual antes de integrar.
