@@ -10,7 +10,7 @@ const URL_API='https://hzcqlygvzxxnvpywzppp.supabase.co';
 const PUBLIC_KEY='sb_publishable_CVtGBZ41EnVTtVsD4yu-Ug_AdiK2J-l';
 const STRAVA_ORIGINS=['https://treinos.paceplus.app'];
 const stravaAvailable=STRAVA_ORIGINS.includes(location.origin)||['127.0.0.1','localhost'].includes(location.hostname);
-let goals=[],goalsAvailable=false,goalVersion=0,goalUser=null;
+let goals=[],goalsAvailable=false,goalVersion=0,goalUser=null,studentQuery='';
 let isAdmin=false;let stravaUI=null;let client,user=null,group=null,members=[],base={sessions:[],results:[]},week=monday(),viewing=null,tab='week',rankRange='week',scrollToToday=false,syncing=false,refreshAgain=false,generation=0,refreshPromise=null,authMode='login',formVersion=0,resultVersion=0;
 const snapshotKey=uid=>`treinos:cloud:v2:${uid}`;
 const queueKey=uid=>`treinos:queue:v2:${uid}`;
@@ -47,6 +47,17 @@ const cap=text=>text.charAt(0).toUpperCase()+text.slice(1);
 const addDays=(date,n)=>{const d=new Date(date);d.setDate(d.getDate()+n);return d;};
 const fmtKm=value=>(Number(value)||0).toLocaleString('pt-BR',{maximumFractionDigits:2});
 const periodOrder=p=>{const i=PERIODS.indexOf(p);return i<0?PERIODS.length:i;};
+const initials=name=>{const parts=String(name||'').trim().split(/\s+/).filter(Boolean);if(!parts.length)return '?';return (parts.length>1?parts[0][0]+parts[parts.length-1][0]:parts[0].slice(0,2)).toUpperCase();};
+const toneOf=uid=>Math.max(0,members.findIndex(x=>x.user_id===uid))%4;
+function countdownLabel(iso,todayISO){
+ if(!iso)return '';
+ const a=new Date(todayISO+'T12:00:00'),b=new Date(iso+'T12:00:00');
+ const diff=Math.round((b-a)/86400000);
+ if(diff>1)return `Faltam ${diff} dias`;
+ if(diff===1)return 'É amanhã';
+ if(diff===0)return 'É hoje';
+ return 'Data passada';
+}
 // Skip DOM writes when nothing changed, so the 20 s poll never closes an open menu.
 const htmlCache=new WeakMap();
 function setHTML(el,html){if(htmlCache.get(el)!==html){el.innerHTML=html;htmlCache.set(el,html);}}
@@ -70,30 +81,44 @@ function sessionCard(s,result,own,stravaPrivate,todayISO){
  const done=result?.status==='done',state=sessionState(s,result,todayISO);
  const tag=s.pending?'Aguardando envio':SESSION_STATES[state];
  const periodTone=s.period==='Manhã'?'morning':s.period==='Tarde'?'afternoon':s.period==='Noite'?'night':'';
- const chips=[s.period!=='Não definido'?`<span class="chip ${periodTone}">${esc(s.period)}</span>`:'',s.planned_km!=null?`<span class="chip km-plan">${esc(fmtKm(s.planned_km)+' km planejados')}</span>`:''].filter(Boolean).join('');
+ const chips=[s.period!=='Não definido'?`<span class="chip ${periodTone}"><i class="chip-dot" aria-hidden="true"></i>${esc(s.period)}</span>`:'',s.planned_km!=null?`<span class="chip km-plan">${esc(fmtKm(s.planned_km)+' km planejados')}</span>`:''].filter(Boolean).join('');
  let outcome='';
  if(done){
-  const pills=[['res-done','✓ Feito']];
-  if(result.actual_km!=null)pills.push(['res-km',fmtKm(result.actual_km)+' km']);
-  if(result.duration_seconds!=null)pills.push(['res-time',durationText(result.duration_seconds)],['res-pace',paceText(result.actual_km,result.duration_seconds)]);
-  if(result.source==='strava')pills.push(['res-strava',stravaPrivate?'Strava (privado)':'Strava']);
+  const metrics=[];
+  if(result.actual_km!=null)metrics.push(['Distância',fmtKm(result.actual_km)+' km','km']);
+  if(result.duration_seconds!=null){
+   metrics.push(['Tempo',durationText(result.duration_seconds),'time']);
+   const pace=paceText(result.actual_km,result.duration_seconds);
+   if(pace!=='—')metrics.push(['Pace',pace,'pace']);
+  }
+  const meta=[];
+  if(result.source==='strava')meta.push(['res-strava',stravaPrivate?'Strava (privado)':'Strava']);
   // Credit the recording device, as the Strava API policy requires for Garmin data.
-  if(result.source_device)pills.push(['res-device',result.source_device]);
-  if(result.pending)pills.push(['res-pending','envio pendente']);
-  outcome=`<div class="result ok">${pills.map(([cls,txt])=>`<span class="res-pill ${cls}">${esc(txt)}</span>`).join(' ')}</div>`;
+  if(result.source_device)meta.push(['res-device',result.source_device]);
+  if(result.pending)meta.push(['res-pending','envio pendente']);
+  const metricsHtml=metrics.length
+   ?`<div class="res-metrics">${metrics.map(([lbl,val,tone])=>`<div class="res-metric ${tone}"><span>${esc(lbl)}</span><strong>${esc(val)}</strong></div>`).join('')}</div>`
+   :'<div class="res-simple"><span class="res-pill res-done">✓ Treino concluído</span></div>';
+  const metaHtml=meta.length?`<div class="res-meta">${meta.map(([cls,txt])=>`<span class="res-pill ${cls}">${esc(txt)}</span>`).join('')}</div>`:'';
+  outcome=`<div class="result ok">${metricsHtml}${metaHtml}</div>`;
  }else if(result?.status==='skipped')outcome=`<p class="result skip">Não realizado${result.pending?' · envio pendente':''}</p>`;
- else if(!own)outcome='<p class="result none">Ainda não registrado</p>';
+ else if(!own)outcome='<p class="result none">Sem registro visível</p>';
  if(result?.notes)outcome+=`<p class="notes">${esc(result.notes)}</p>`;
- return `<article class="entry ${state}"><div class="head"><strong>${esc(s.title)}</strong>${tag?`<span class="tag${s.pending?'':' '+state}">${tag}</span>`:''}<details class="menu"><summary aria-label="Mais ações">⋯</summary><div><button class="secondary" data-edit="${s.id}">Editar</button><button class="danger" data-delete="${s.id}">Excluir</button></div></details></div>${chips?`<div class="meta">${chips}</div>`:''}${s.description?`<p class="desc">${esc(s.description)}</p>`:''}${outcome}${own?`<button class="full${(result&&result.status!=='planned')||state==='planned'||state==='open'?' secondary':''}" data-result="${s.id}">${done?'Meu resultado':'Concluir treino'}</button>`:''}</article>`;
+ const ctaSecondary=(result&&result.status!=='planned')||state==='planned'||state==='open'||state==='late';
+ return `<article class="entry ${state}"><div class="head"><strong class="entry-title">${esc(s.title)}</strong>${tag?`<span class="tag${s.pending?' pending':' '+state}">${esc(tag)}</span>`:''}<details class="menu"><summary aria-label="Mais ações">⋯</summary><div><button class="secondary" data-edit="${s.id}">Editar</button><button class="danger" data-delete="${s.id}">Excluir</button></div></details></div>${chips?`<div class="meta">${chips}</div>`:''}${s.description?`<p class="desc">${esc(s.description)}</p>`:''}${outcome}${own?`<button class="full${ctaSecondary?' secondary':''}" data-result="${s.id}">${done?'Meu resultado':'Concluir treino'}</button>`:''}</article>`;
 }
 function render(){
  if(!user||!group)return;
  // Each account opens on its own schedule; another athlete is shown only on request.
  if(!members.some(m=>m.user_id===viewing))viewing=user.id;
  const own=viewing===user.id,q=queue(user.id),v=view(),end=addDays(week,6),from=isoLocal(week),to=isoLocal(end),todayISO=isoLocal(new Date());
- $('accountName').textContent=members.find(m=>m.user_id===user.id)?.display_name||user.email;
+ const meName=members.find(m=>m.user_id===user.id)?.display_name||user.email;
+ $('accountName').textContent=meName;
+ if($('accountAvatar')){$('accountAvatar').textContent=initials(meName);$('accountAvatar').dataset.tone=String(toneOf(user.id));}
+ const viewName=members.find(m=>m.user_id===viewing)?.display_name||'aluno';
  $('viewingStudent').hidden=own;
- $('viewingStudentName').textContent=own?'':'Planilha de '+(members.find(m=>m.user_id===viewing)?.display_name||'aluno');
+ $('viewingStudentName').textContent=own?'':'Planilha de '+viewName;
+ if($('viewingStudentAvatar')){$('viewingStudentAvatar').textContent=own?'':initials(viewName);$('viewingStudentAvatar').dataset.tone=String(toneOf(viewing));}
  const people=[...members].sort((a,b)=>(b.user_id===user.id)-(a.user_id===user.id));
  setHTML($('filters'),people.map(m=>{const tone=Math.max(0,members.findIndex(x=>x.user_id===m.user_id))%4;return `<button data-filter="${esc(m.user_id)}" data-tone="${tone}" class="${viewing===m.user_id?'active':''}" aria-pressed="${viewing===m.user_id}"><span class="dot" aria-hidden="true"></span>${esc(m.display_name)}</button>`;}).join(''));
  $('period').textContent=weekLabel(week,end);
@@ -102,9 +127,12 @@ function render(){
  const resultOf=s=>v.results.find(r=>r.session_id===s.id&&r.user_id===viewing);
  const stravaPrivate=!members.find(m=>m.user_id===viewing)?.strava_shared_at;
  const done=sessions.filter(s=>resultOf(s)?.status==='done');
+ const plannedTotal=sessions.reduce((sum,s)=>sum+(Number(s.planned_km)||0),0);
+ const pct=sessions.length?Math.round(done.length/sessions.length*100):0;
  $('summaryDone').textContent=sessions.length?`${done.length} de ${sessions.length} ${sessions.length===1?'feito':'feitos'}`:'Nenhum treino nesta semana';
  $('summaryKm').textContent=fmtKm(done.reduce((sum,s)=>sum+(Number(resultOf(s).actual_km)||0),0))+' km';
- $('summaryBar').style.width=(sessions.length?Math.round(done.length/sessions.length*100):0)+'%';
+ if($('summarySub'))$('summarySub').textContent=plannedTotal>0?`${fmtKm(plannedTotal)} km planejados`:(sessions.length?`${pct}% da semana`:'');
+ $('summaryBar').style.width=pct+'%';
  const days=Array.from({length:7},(_,i)=>{
   const date=addDays(week,i),iso=isoLocal(date);
   const rows=sessions.filter(s=>s.training_date===iso).sort((a,b)=>periodOrder(a.period)-periodOrder(b.period)||a.id.localeCompare(b.id));
@@ -133,35 +161,51 @@ function render(){
 }
 function renderRank(){
  if(!user||!group)return;
- const v=view(),now=new Date(),year=now.getFullYear();let from,to,label;
+ const v=view(),now=new Date(),year=now.getFullYear(),todayISO=isoLocal(now);let from,to,label;
  if(rankRange==='week'){const start=monday();from=isoLocal(start);to=isoLocal(addDays(start,6));label='Semana de '+weekLabel(start,addDays(start,6));}
  else if(rankRange==='month'){from=isoLocal(new Date(year,now.getMonth(),1));to=isoLocal(new Date(year,now.getMonth()+1,0));label=cap(monthLong.format(now))+' de '+year;}
  else{from=year+'-01-01';to=year+'-12-31';label='Ano de '+year;}
  for(const b of $('rankPeriod').querySelectorAll('button')){b.classList.toggle('active',b.dataset.rank===rankRange);b.setAttribute('aria-pressed',b.dataset.rank===rankRange);}
  $('rankLabel').textContent=label;
+ const searchWrap=$('studentSearchWrap');
+ if(searchWrap)searchWrap.hidden=!isAdmin||members.length<=1;
+ const query=isAdmin?studentQuery.trim().toLowerCase():'';
  const dateLabel=iso=>iso.slice(8,10)+'/'+iso.slice(5,7)+'/'+iso.slice(0,4);
- const rows=(isAdmin?members:members.filter(m=>m.user_id===user.id)).map(m=>({
-  m,...summarizeAthlete({sessions:v.sessions,results:v.results,athleteId:m.user_id,viewerId:user.id,from,to,today:isoLocal(now)})
+ const allRows=(isAdmin?members:members.filter(m=>m.user_id===user.id)).map(m=>({
+  m,...summarizeAthlete({sessions:v.sessions,results:v.results,athleteId:m.user_id,viewerId:user.id,from,to,today:todayISO})
  })).sort((a,b)=>a.m.display_name.localeCompare(b.m.display_name));
- setHTML($('rankList'),rows.map(({m,total,done,distance,paceKm,paceSeconds,noVisibleResult,latest})=>{
-  const own=m.user_id===user.id;
-  const history=own?'<p><strong>Histórico no período</strong></p>'+(latest.length?latest.slice(0,8).map(({session,result})=>{
-   const details=[dateLabel(session.training_date),session.title];
-   if(result.actual_km!=null)details.push(fmtKm(result.actual_km)+' km');
-   if(result.actual_km>0&&result.duration_seconds>0)details.push(paceText(result.actual_km,result.duration_seconds));
-   if(result.source==='strava')details.push('Strava');
-   if(result.source_device)details.push(result.source_device);
-   if(result.pending)details.push('envio pendente');
-   return '<p>'+esc(details.join(' · '))+'</p>';
-  }).join(''):'<p>Nenhum treino concluído com resultado disponível neste período.</p>'):'';
-  const last=latest.length?dateLabel(latest[0].session.training_date):'nenhum resultado visível';
-  const goal=goals.find(g=>g.user_id===m.user_id);
-  const goalDetails=goalsAvailable?'<p><strong>Objetivo:</strong> '+esc(goal?.goal||'não cadastrado')+'</p><p><strong>Próxima prova:</strong> '+esc(goal?.race_name||'não cadastrada')+(goal?.race_date?' · '+esc(dateLabel(goal.race_date)):'')+'</p><button type="button" class="secondary" data-goal-user="'+esc(m.user_id)+'">Editar objetivo e prova</button>':'<p>Objetivo e prova indisponíveis. Atualize quando estiver conectado.</p>';
-  return '<li class="note"><strong>'+esc(isAdmin?m.display_name:'Minha evolução')+'</strong><p>'+done+' de '+total+' treinos com conclusão visível</p><p>'+fmtKm(distance)+' km com distância registrada</p>'+
-   (own&&paceKm>0?'<p>Pace médio dos treinos com distância e tempo: '+esc(paceText(paceKm,paceSeconds))+'</p>':'')+
-   (isAdmin?'<p>Último treino concluído no período: '+esc(last)+'</p><p>'+noVisibleResult+' treino(s) até hoje sem resultado visível</p><button type="button" class="secondary" data-evo-user="'+esc(m.user_id)+'">Ver planilha</button>':'')+
-   goalDetails+history+'</li>';
- }).join(''));
+ const rows=query?allRows.filter(x=>x.m.display_name.toLowerCase().includes(query)):allRows;
+ if($('rankCount')){$('rankCount').hidden=!isAdmin;$('rankCount').textContent=isAdmin?`${rows.length} de ${allRows.length} ${allRows.length===1?'aluno':'alunos'}`:'';}
+ $('rankList').classList.toggle('is-admin',isAdmin);
+ if(!rows.length){
+  setHTML($('rankList'),'<li class="note evo-empty"><p class="hint">Nenhum aluno encontrado para “'+esc(studentQuery.trim())+'”.</p></li>');
+ }else{
+  setHTML($('rankList'),rows.map(({m,total,done,distance,paceKm,paceSeconds,noVisibleResult,latest})=>{
+   const own=m.user_id===user.id;
+   const pct=total?Math.round(done/total*100):0;
+   const last=latest.length?dateLabel(latest[0].session.training_date):'sem registro no período';
+   const goal=goals.find(g=>g.user_id===m.user_id);
+   const countdown=goal?.race_date?countdownLabel(goal.race_date,todayISO):'';
+   const head=`<div class="evo-head"><div class="evo-identity"><span class="avatar md" data-tone="${toneOf(m.user_id)}" aria-hidden="true">${esc(initials(m.display_name))}</span><div class="evo-title-wrap"><div class="evo-title-row"><strong>${esc(isAdmin?m.display_name:'Minha evolução')}</strong>${isAdmin&&own?'<span class="me-tag">Você</span>':''}</div>${isAdmin?`<span class="evo-sub">Último registro: ${esc(last)}</span>`:`<span class="evo-sub">${esc(m.display_name)}</span>`}</div></div>${total?`<span class="evo-pct">${pct}%</span>`:''}</div>`;
+   const kpis=`<div class="evo-kpis"><div class="evo-kpi"><span class="evo-kpi-label">Concluídos</span><strong class="evo-kpi-val">${done}<small> / ${total}</small></strong><span class="evo-kpi-sub">treinos com conclusão visível</span></div><div class="evo-kpi accent"><span class="evo-kpi-label">Distância</span><strong class="evo-kpi-val">${esc(fmtKm(distance))}<small> km</small></strong><span class="evo-kpi-sub">com distância registrada</span></div>${own&&paceKm>0?`<div class="evo-kpi"><span class="evo-kpi-label">Pace médio</span><strong class="evo-kpi-val">${esc(paceText(paceKm,paceSeconds))}</strong><span class="evo-kpi-sub">registros com distância e tempo</span></div>`:''}${isAdmin?`<div class="evo-kpi muted"><span class="evo-kpi-label">Até hoje</span><strong class="evo-kpi-val">${noVisibleResult}</strong><span class="evo-kpi-sub">sem resultado visível</span></div>`:''}</div>`;
+   const bar=total?`<div class="evo-progress"><div class="progress"><div style="width:${pct}%"></div></div></div>`:'';
+   const goalBox=goalsAvailable
+    ?`<div class="evo-goal"><div class="evo-goal-head"><span class="evo-kicker">Objetivo e próxima prova</span>${countdown?`<span class="countdown-pill">${esc(countdown)}</span>`:''}</div><div class="evo-goal-grid"><div class="evo-goal-item"><span class="evo-field-label">Objetivo</span><p class="evo-field-value${goal?.goal?'':' empty'}">${esc(goal?.goal||'Não cadastrado')}</p></div><div class="evo-goal-item"><span class="evo-field-label">Próxima prova</span><p class="evo-field-value${goal?.race_name?'':' empty'}">${esc(goal?.race_name||'Não cadastrada')}${goal?.race_date?` <span class="evo-race-date">· ${esc(dateLabel(goal.race_date))}</span>`:''}</p></div></div></div>`
+    :`<div class="evo-goal unavailable"><p class="hint">Objetivo e prova indisponíveis. Atualize quando estiver conectado.</p></div>`;
+   const actions=(isAdmin||goalsAvailable)?`<div class="evo-actions">${isAdmin?`<button type="button" class="evo-open-btn" data-evo-user="${esc(m.user_id)}">Ver planilha</button>`:''}${goalsAvailable?`<button type="button" class="secondary" data-goal-user="${esc(m.user_id)}">Editar objetivo e prova</button>`:''}</div>`:'';
+   const history=own?`<div class="evo-history"><div class="evo-history-head"><strong>Histórico no período</strong>${latest.length?`<span class="evo-history-count">${Math.min(latest.length,8)}${latest.length>8?' recentes':''}</span>`:''}</div>${latest.length?`<div class="evo-history-list">${latest.slice(0,8).map(({session,result})=>{
+    const nums=[];
+    if(result.actual_km!=null)nums.push(fmtKm(result.actual_km)+' km');
+    if(result.actual_km>0&&result.duration_seconds>0)nums.push(paceText(result.actual_km,result.duration_seconds));
+    const tags=[];
+    if(result.source==='strava')tags.push('Strava');
+    if(result.source_device)tags.push(result.source_device);
+    if(result.pending)tags.push('envio pendente');
+    return `<div class="evo-history-row"><span class="evo-history-date">${esc(dateLabel(session.training_date).slice(0,5))}</span><div class="evo-history-main"><span class="evo-history-title">${esc(session.title)}</span>${tags.length?`<small>${esc(tags.join(' · '))}</small>`:''}</div>${nums.length?`<span class="evo-history-metrics">${esc(nums.join(' · '))}</span>`:''}</div>`;
+   }).join('')}</div>`:'<p class="hint evo-history-empty">Nenhum treino concluído com resultado disponível neste período.</p>'}</div>`:'';
+   return `<li class="note evo-card">${head}${kpis}${bar}${goalBox}${actions}${history}</li>`;
+  }).join(''));
+ }
  $('evolutionHint').textContent=isAdmin?'Treinos sem resultado visível não são necessariamente treinos perdidos. Resultados do Strava de outros alunos não entram neste resumo.':'O histórico mostra até oito treinos concluídos no período. O pace médio usa apenas os registros com tempo e distância.';
 }
 function setTab(name){
@@ -271,7 +315,8 @@ function applyRole(admin){
  isAdmin=admin;
  $('rankTabLabel').textContent=admin?'Alunos':'Evolução';
  $('backupNote').hidden=!admin;
-
+ if($('accountRoleBadge')){$('accountRoleBadge').textContent=admin?'Administrador':'Atleta';$('accountRoleBadge').classList.toggle('is-admin',admin);}
+ if(!admin&&$('studentSearch')){$('studentSearch').value='';studentQuery='';}
 }
 async function loadAdminPanel(gen){
  const panel=$('adminPanel');panel.hidden=true;$('adminStudents').replaceChildren();applyRole(false);
@@ -283,11 +328,22 @@ async function loadAdminPanel(gen){
   const students=await service.students();if(gen!==generation)return;
   const container=$('adminStudents');
   for(const student of students){
-   const row=document.createElement('div');row.className='actions';
-   const label=document.createElement('span');label.textContent=student.display_name+(student.status==='pendente'?' — aguardando cadastro':'');
-   row.append(label);
+   const pending=student.status==='pendente';
+   const row=document.createElement('div');row.className='admin-student-row'+(pending?' is-pending':'');
+   const info=document.createElement('div');info.className='admin-student-info';
+   const av=document.createElement('span');av.className='avatar sm';av.setAttribute('aria-hidden','true');
+   av.textContent=initials(student.display_name);
+   if(student.user_id)av.dataset.tone=String(toneOf(student.user_id));
+   const textWrap=document.createElement('div');textWrap.className='admin-student-text';
+   const label=document.createElement('span');label.className='admin-student-name';
+   label.textContent=student.display_name+(pending?' — aguardando cadastro':'');
+   const badge=document.createElement('span');badge.className='student-status '+(pending?'pending':'active');
+   badge.textContent=pending?'Pendente':'Ativo';
+   textWrap.append(label,badge);
+   info.append(av,textWrap);
+   row.append(info);
    if(student.user_id&&members.some(m=>m.user_id===student.user_id)){
-    const button=document.createElement('button');button.type='button';button.className='secondary';
+    const button=document.createElement('button');button.type='button';button.className='secondary small';
     button.textContent='Ver planilha';
     button.addEventListener('click',()=>{viewing=student.user_id;setTab('week');render();});
     row.append(button);
@@ -400,6 +456,7 @@ $('goalForm').onsubmit=async e=>{
  finally{if(button)button.disabled=false;}
 };
 $('rankPeriod').onclick=e=>{const b=e.target.closest('[data-rank]');if(b){rankRange=b.dataset.rank;renderRank();}};
+if($('studentSearch'))$('studentSearch').oninput=e=>{studentQuery=e.target.value;renderRank();};
 // A day with workouts scrolls into view; an empty day starts a new workout on that date.
 $('strip').onclick=e=>{const b=e.target.closest('[data-day]');if(!b)return;const el=document.getElementById('day-'+b.dataset.day);if(el)el.scrollIntoView({block:'start',behavior:'smooth'});else openSession(null,b.dataset.day);};
 document.addEventListener('click',e=>{for(const menu of document.querySelectorAll('.menu[open]'))if(!menu.contains(e.target)||e.target.closest('.menu button'))menu.open=false;});

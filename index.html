@@ -3,9 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Treinos | Agenda compartilhada</title>
+<title>Treinos | Planilha de corrida</title>
 <meta name="color-scheme" content="dark">
-<meta name="theme-color" content="#0d1722">
+<meta name="theme-color" content="#0a111a">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Treinos">
@@ -18,33 +18,47 @@
 </head>
 <body>
 <header class="app-header">
-  <div class="brand"><img src="./icon.svg" alt="" width="36" height="36"><h1>Treinos</h1></div>
-  <span id="syncState" class="sync" hidden></span>
+  <div class="header-inner">
+    <div class="brand">
+      <img src="./icon.svg" alt="" width="34" height="34">
+      <div class="brand-text">
+        <h1>Treinos</h1>
+        <span class="brand-sub">Planilha de corrida</span>
+      </div>
+    </div>
+    <span id="syncState" class="sync" hidden></span>
+  </div>
 </header>
 <div id="statusMessage" class="status" role="status" aria-live="polite">Carregando aplicativo…</div>
 
 <div class="wrap">
-<button class="secondary full" id="updateApp" hidden>Nova versão disponível — atualizar</button>
+<button class="secondary full update-banner" id="updateApp" hidden>Nova versão disponível — tocar para atualizar</button>
 
 <section id="authPanel" class="auth">
+  <div class="auth-badge">
+    <img src="./icon.svg" alt="" width="44" height="44">
+  </div>
   <h2 id="authTitle">Sua agenda de treinos</h2>
-  <p class="hint">Entre com seu e-mail individual. O acesso ao grupo precisa estar autorizado.</p>
+  <p class="hint auth-subtitle">Entre com seu e-mail individual para acessar sua planilha, registrar resultados e acompanhar sua evolução.</p>
   <form id="authForm">
-    <label>E-mail<input id="email" type="email" autocomplete="email" required></label>
-    <label id="passwordLabel">Senha<input id="password" type="password" autocomplete="current-password" required minlength="8"></label>
-    <button id="authSubmit" type="submit">Entrar</button>
+    <label>E-mail<input id="email" type="email" autocomplete="email" placeholder="voce@exemplo.com" required></label>
+    <label id="passwordLabel">Senha<input id="password" type="password" autocomplete="current-password" placeholder="Mínimo 8 caracteres" required minlength="8"></label>
+    <button id="authSubmit" type="submit" class="full">Entrar</button>
   </form>
-  <p id="authMessage" role="status" aria-live="polite"></p>
-  <div class="actions">
+  <p id="authMessage" class="auth-msg" role="status" aria-live="polite"></p>
+  <div class="actions auth-actions">
     <button class="secondary" id="signup">Criar conta</button>
     <button class="secondary" id="recover">Esqueci a senha</button>
     <button class="secondary" id="backLogin" hidden>Voltar ao login</button>
   </div>
 </section>
 
-<section id="accessPanel" class="auth" hidden>
+<section id="accessPanel" class="auth access-card" hidden>
+  <div class="access-icon" aria-hidden="true">
+    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+  </div>
   <h2>Aguardando autorização</h2>
-  <p>Seu e-mail precisa estar confirmado e autorizado para este grupo. O cadastro sozinho não libera acesso.</p>
+  <p class="hint">Seu e-mail precisa estar confirmado e autorizado pelo treinador para este grupo. O cadastro sozinho não libera acesso.</p>
   <div class="actions">
     <button id="checkAccess">Verificar acesso</button>
     <button class="secondary" id="accessLogout">Sair</button>
@@ -54,36 +68,59 @@
 <section id="appPanel" hidden>
   <nav class="tabs" id="tabs" aria-label="Seções do aplicativo">
     <button data-tab="week" class="active" aria-current="page">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/></svg>Semana
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2.5"/><path d="M4 10h16M8 3v4M16 3v4"/></svg><span>Semana</span>
     </button>
     <button data-tab="rank">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-6M12 20V5M19 20v-9"/></svg><span id="rankTabLabel">Evolução</span>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18l5-5 4 3 7-8"/><path d="M15 8h5v5"/></svg><span id="rankTabLabel">Evolução</span>
     </button>
     <button data-tab="pace">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="7"/><path d="M12 13V9M9 3h6"/></svg>Pace
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="7"/><path d="M12 13V9M9 3h6M17.5 7.5l1.5-1.5"/></svg><span>Pace</span>
     </button>
     <button data-tab="strava">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 13h4l3-8 4 14 3-6h4"/></svg>Strava
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 13h4l3-8 4 14 3-6h4"/></svg><span>Strava</span>
     </button>
     <button data-tab="account">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>Conta
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c1.5-3.8 4.2-5.5 7.5-5.5s6 1.7 7.5 5.5"/></svg><span>Conta</span>
     </button>
   </nav>
 
   <section id="tabWeek">
     <div class="people" id="filters" aria-label="Ver a planilha de" hidden></div>
-    <div id="viewingStudent" class="viewing-student" hidden><span id="viewingStudentName"></span><button type="button" id="returnOwn" class="secondary">Voltar à minha planilha</button></div>
-    <div class="weekbar">
-      <button class="icon secondary" id="prev" aria-label="Semana anterior">‹</button>
-      <strong id="period"></strong>
-      <button class="secondary small" id="today" hidden>Hoje</button>
-      <button class="icon secondary" id="next" aria-label="Próxima semana">›</button>
+    <div id="viewingStudent" class="viewing-student" hidden>
+      <div class="viewing-student-info">
+        <span id="viewingStudentAvatar" class="avatar sm" aria-hidden="true"></span>
+        <div class="viewing-student-copy">
+          <small class="viewing-kicker">Modo treinador</small>
+          <span id="viewingStudentName"></span>
+        </div>
+      </div>
+      <button type="button" id="returnOwn" class="secondary small">Voltar à minha planilha</button>
     </div>
-    <div class="strip" id="strip"></div>
-    <div class="summary">
-      <div class="summary-text"><span id="summaryDone"></span><span id="summaryKm"></span></div>
-      <div class="progress"><div id="summaryBar"></div></div>
+
+    <div class="week-hero">
+      <div class="week-calendar">
+        <div class="weekbar">
+          <button class="icon secondary" id="prev" aria-label="Semana anterior">‹</button>
+          <strong id="period"></strong>
+          <button class="secondary small" id="today" hidden>Hoje</button>
+          <button class="icon secondary" id="next" aria-label="Próxima semana">›</button>
+        </div>
+        <div class="strip" id="strip"></div>
+      </div>
+
+      <div class="summary">
+        <div class="summary-top">
+          <span class="summary-kicker">Resumo da semana</span>
+          <span id="summarySub" class="summary-sub"></span>
+        </div>
+        <div class="summary-text">
+          <span id="summaryDone"></span>
+          <span id="summaryKm"></span>
+        </div>
+        <div class="progress"><div id="summaryBar"></div></div>
+      </div>
     </div>
+
     <div id="queuePanel" class="queue" hidden></div>
     <main id="days"></main>
     <div class="week-actions">
@@ -93,14 +130,23 @@
   </section>
 
   <section id="tabRank" hidden>
-    <div class="segmented" id="rankPeriod" aria-label="Período da evolução">
-      <button data-rank="week">Semana</button>
-      <button data-rank="month">Mês</button>
-      <button data-rank="year">Ano</button>
+    <div class="rank-toolbar">
+      <div class="segmented" id="rankPeriod" aria-label="Período da evolução">
+        <button data-rank="week">Semana</button>
+        <button data-rank="month">Mês</button>
+        <button data-rank="year">Ano</button>
+      </div>
+      <div id="studentSearchWrap" class="search-field" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>
+        <input id="studentSearch" type="search" placeholder="Buscar aluno por nome…" autocomplete="off" aria-label="Buscar aluno por nome">
+      </div>
     </div>
-    <h2 class="section-title" id="rankLabel"></h2>
+    <div class="section-head">
+      <h2 class="section-title" id="rankLabel"></h2>
+      <span id="rankCount" class="section-badge" hidden></span>
+    </div>
     <ul id="rankList" class="rank"></ul>
-    <p class="hint" id="evolutionHint"></p>
+    <p class="hint section-footnote" id="evolutionHint"></p>
   </section>
 
   <section id="tabPace" hidden>
@@ -111,65 +157,79 @@
       <button type="button" data-pace-view="splits" aria-pressed="false">Parciais</button>
     </div>
 
-    <div id="paceView-calc">
-      <p class="hint">Digite um dado e veja o resto: pace por km e por milha, velocidade, volta de 400 m e o tempo em cada distância. Nos tempos, digite só os números: os dois pontos entram sozinhos (132 vira 1:32, 3820 vira 38:20). Use vírgula para os décimos (1:32,5).</p>
-      <label>Eu tenho
-        <select id="paceMode">
-          <option value="lap">Tempo da volta de 400 m</option>
-          <option value="km">Pace por km</option>
-          <option value="mile">Pace por milha</option>
-          <option value="kmh">Velocidade (km/h)</option>
-        </select>
-      </label>
-      <label><span id="paceInputLabel">Tempo da volta de 400 m</span>
-        <input id="paceInput" inputmode="decimal" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="1:32">
-      </label>
-      <p id="paceError" class="hint pace-error" role="alert"></p>
+    <div id="paceView-calc" class="pace-panel">
+      <div class="note pace-card">
+        <h2 class="section-title">Calculadora de ritmo</h2>
+        <p class="hint">Digite um valor para ver pace por km e milha, velocidade, volta de 400 m e tempos por distância. Nos tempos, digite só números: os dois pontos entram sozinhos (132 → 1:32, 3820 → 38:20).</p>
+        <div class="pace-fields">
+          <label>Eu tenho
+            <select id="paceMode">
+              <option value="lap">Tempo da volta de 400 m</option>
+              <option value="km">Pace por km</option>
+              <option value="mile">Pace por milha</option>
+              <option value="kmh">Velocidade (km/h)</option>
+            </select>
+          </label>
+          <label><span id="paceInputLabel">Tempo da volta de 400 m</span>
+            <input id="paceInput" inputmode="decimal" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="1:32">
+          </label>
+        </div>
+        <p id="paceError" class="hint pace-error" role="alert"></p>
+      </div>
       <div id="paceResult" aria-live="polite"></div>
     </div>
 
-    <div id="paceView-laps" hidden>
-      <p class="hint">Quantas voltas de 400 m tem uma distância.</p>
-      <div class="pace-row">
-        <label>Distância<input id="lapsInput" inputmode="decimal" autocomplete="off" placeholder="5"></label>
-        <label>Unidade
-          <select id="lapsUnit"><option value="km">km</option><option value="mile">milhas</option><option value="m">metros</option></select>
-        </label>
+    <div id="paceView-laps" class="pace-panel" hidden>
+      <div class="note pace-card">
+        <h2 class="section-title">Voltas na pista (400 m)</h2>
+        <p class="hint">Descubra quantas voltas de 400 m correspondem a qualquer distância.</p>
+        <div class="pace-row">
+          <label>Distância<input id="lapsInput" inputmode="decimal" autocomplete="off" placeholder="5"></label>
+          <label>Unidade
+            <select id="lapsUnit"><option value="km">km</option><option value="mile">milhas</option><option value="m">metros</option></select>
+          </label>
+        </div>
+        <p id="lapsError" class="hint pace-error" role="alert"></p>
       </div>
-      <p id="lapsError" class="hint pace-error" role="alert"></p>
       <div id="lapsResult" aria-live="polite"></div>
-      <h3 class="section-title">Distâncias comuns</h3>
+      <h3 class="section-title pace-subtitle">Distâncias comuns</h3>
       <div id="lapsTable"></div>
     </div>
 
-    <div id="paceView-table" hidden>
-      <p class="hint">Todos os paces de uma faixa. Toque num pace para levar à calculadora.</p>
-      <div class="pace-row pace-row-3">
-        <label>De (min/km)<input id="tblFrom" inputmode="decimal" autocomplete="off" value="3:30"></label>
-        <label>Até (min/km)<input id="tblTo" inputmode="decimal" autocomplete="off" value="6:30"></label>
-        <label>Passo
-          <select id="tblStep"><option value="5" selected>5 s</option><option value="10">10 s</option><option value="15">15 s</option><option value="1">1 s</option></select>
-        </label>
+    <div id="paceView-table" class="pace-panel" hidden>
+      <div class="note pace-card">
+        <h2 class="section-title">Tabela de paces</h2>
+        <p class="hint">Compare paces em uma faixa e toque em qualquer ritmo para abrir na calculadora.</p>
+        <div class="pace-row pace-row-3">
+          <label>De (min/km)<input id="tblFrom" inputmode="decimal" autocomplete="off" value="3:30"></label>
+          <label>Até (min/km)<input id="tblTo" inputmode="decimal" autocomplete="off" value="6:30"></label>
+          <label>Passo
+            <select id="tblStep"><option value="5" selected>5 s</option><option value="10">10 s</option><option value="15">15 s</option><option value="1">1 s</option></select>
+          </label>
+        </div>
+        <p id="tblError" class="hint pace-error" role="alert"></p>
       </div>
-      <p id="tblError" class="hint pace-error" role="alert"></p>
       <div id="tblResult"></div>
     </div>
 
-    <div id="paceView-splits" hidden>
-      <p class="hint">Parciais de uma prova em ritmo constante, por exemplo 10 km em 38:20.</p>
-      <div class="pace-row">
-        <label>Distância<input id="spDist" inputmode="decimal" autocomplete="off" placeholder="10"></label>
-        <label>Unidade
-          <select id="spUnit"><option value="km">km</option><option value="mile">milhas</option><option value="m">metros</option></select>
-        </label>
+    <div id="paceView-splits" class="pace-panel" hidden>
+      <div class="note pace-card">
+        <h2 class="section-title">Parciais de prova</h2>
+        <p class="hint">Calcule passagens em ritmo constante — por exemplo, 10 km em 38:20.</p>
+        <div class="pace-row">
+          <label>Distância<input id="spDist" inputmode="decimal" autocomplete="off" placeholder="10"></label>
+          <label>Unidade
+            <select id="spUnit"><option value="km">km</option><option value="mile">milhas</option><option value="m">metros</option></select>
+          </label>
+        </div>
+        <div class="pace-row">
+          <label>Tempo total<input id="spTime" inputmode="decimal" autocomplete="off" placeholder="38:20"></label>
+          <label>Parcial a cada
+            <select id="spEvery"><option value="400">400 m</option><option value="1000" selected>1 km</option><option value="1609.344">1 milha</option></select>
+          </label>
+        </div>
+        <p id="spError" class="hint pace-error" role="alert"></p>
       </div>
-      <div class="pace-row">
-        <label>Tempo total<input id="spTime" inputmode="decimal" autocomplete="off" placeholder="38:20"></label>
-        <label>Parcial a cada
-          <select id="spEvery"><option value="400">400 m</option><option value="1000" selected>1 km</option><option value="1609.344">1 milha</option></select>
-        </label>
-      </div>
-      <p id="spError" class="hint pace-error" role="alert"></p>
       <div id="spResult" aria-live="polite"></div>
     </div>
   </section>
@@ -182,11 +242,15 @@
       <button id="stravaSuggestionCreate" type="button" hidden>Criar treino a partir da corrida</button>
     </div>
     <div class="note" id="stravaPanel">
-      <h2 class="section-title">Meu Strava</h2>
-      <p class="hint">Conecte a sua conta para importar corridas dos últimos 7 dias. Atividades mais antigas que não foram vinculadas a um treino são apagadas automaticamente. As atividades ficam visíveis somente nesta conta; os treinos que você vincular só aparecem para o grupo se você ativar o compartilhamento abaixo.</p>
-      <p id="stravaAutomatic" class="hint"></p>
-      <p id="stravaConnection"></p>
-      <p id="stravaMessage" role="status" aria-live="polite"></p>
+      <div class="card-head-row">
+        <div>
+          <h2 class="section-title">Meu Strava</h2>
+          <p class="hint">Importe corridas dos últimos 7 dias. Atividades mais antigas não vinculadas são removidas automaticamente e ficam visíveis somente nesta conta.</p>
+        </div>
+      </div>
+      <p id="stravaAutomatic" class="hint strava-auto-note"></p>
+      <p id="stravaConnection" class="strava-conn"></p>
+      <p id="stravaMessage" class="strava-msg" role="status" aria-live="polite"></p>
       <div class="actions">
         <button id="stravaAuto" class="secondary" hidden>Ativar sincronização automática</button>
         <button id="stravaConnect" disabled>Conectar com Strava</button>
@@ -195,38 +259,54 @@
       </div>
       <label class="share" id="stravaShareRow" hidden>
         <input type="checkbox" id="stravaShare">
-        <span><strong>Mostrar meus treinos do Strava para o grupo</strong><small>Distância, tempo e pace dos treinos que você vincular aparecem na sua planilha e no ranking para os outros atletas. Você pode desligar quando quiser.</small></span>
+        <span><strong>Mostrar meus treinos do Strava para o grupo</strong><small>Distância, tempo e pace dos treinos que você vincular aparecem na sua planilha para os outros atletas autorizados. Você pode desligar quando quiser.</small></span>
       </label>
-      <p id="stravaSelected" class="hint"></p>
-      <button id="stravaGroup" class="secondary full" disabled>Vincular atividades selecionadas</button>
+      <div id="stravaBulk" class="strava-bulk" hidden>
+        <p id="stravaSelected" class="hint"></p>
+        <button id="stravaGroup" class="secondary full" disabled>Vincular atividades selecionadas</button>
+      </div>
       <div id="stravaActivities"></div>
     </div>
   </section>
 
   <section id="tabAccount" hidden>
-    <div class="note" id="adminPanel" hidden>
-      <h2 class="section-title">Administração de alunos</h2>
-      <p class="hint">Selecione uma pessoa para ver e organizar os treinos.</p>
-      <div id="adminStudents"></div>
-      <form id="studentForm" autocomplete="off">
-        <h3>Autorizar novo aluno</h3>
-        <p class="hint">O aluno cria a conta com este mesmo e-mail e confirma pelo link recebido. Depois disso, vê somente a própria planilha.</p>
-        <label>Nome do aluno<input id="studentName" type="text" maxlength="80" required></label>
-        <label>E-mail do aluno<input id="studentEmail" type="email" maxlength="254" autocomplete="off" required></label>
-        <button id="studentSubmit" type="submit">Autorizar acesso</button>
-      </form>
-    </div>
-    <div class="note">
-      <h2 class="section-title" id="accountName"></h2>
-      <p class="hint">Use “Sair” ao usar um aparelho compartilhado.</p>
+    <div class="note profile-card">
+      <div class="profile-head">
+        <span id="accountAvatar" class="avatar lg" aria-hidden="true"></span>
+        <div class="profile-meta">
+          <h2 class="section-title" id="accountName"></h2>
+          <span id="accountRoleBadge" class="role-badge">Atleta</span>
+        </div>
+      </div>
+      <p class="hint">Use “Sair” ao utilizar um aparelho compartilhado.</p>
       <div class="actions">
         <button class="secondary" id="refresh">Atualizar agenda</button>
         <button class="secondary" id="logout">Sair</button>
       </div>
     </div>
-    <div class="note" id="backupNote" hidden>
+
+    <div class="note admin-card" id="adminPanel" hidden>
+      <div class="card-head-row">
+        <div>
+          <h2 class="section-title">Administração de alunos</h2>
+          <p class="hint">Toque em “Ver planilha” para abrir e organizar os treinos de um aluno.</p>
+        </div>
+      </div>
+      <div id="adminStudents" class="admin-students"></div>
+      <form id="studentForm" class="student-form" autocomplete="off">
+        <h3>Autorizar novo aluno</h3>
+        <p class="hint">O aluno cria a conta com este mesmo e-mail e confirma pelo link recebido. Depois disso, vê somente a própria planilha.</p>
+        <div class="form-row">
+          <label>Nome do aluno<input id="studentName" type="text" maxlength="80" placeholder="Ex.: Maria Silva" required></label>
+          <label>E-mail do aluno<input id="studentEmail" type="email" maxlength="254" placeholder="maria@exemplo.com" autocomplete="off" required></label>
+        </div>
+        <button id="studentSubmit" type="submit">Autorizar acesso</button>
+      </form>
+    </div>
+
+    <div class="note backup-card" id="backupNote" hidden>
       <h3>Backups e dados deste aparelho</h3>
-      <p>Seus treinos antigos continuam guardados neste navegador. Exporte um backup antes de importar para a agenda compartilhada.</p>
+      <p class="hint">Seus treinos antigos continuam guardados neste navegador. Exporte um backup antes de importar para a agenda compartilhada.</p>
       <div class="actions wrap-actions">
         <button class="secondary" id="exportLegacy">Exportar dados antigos</button>
         <button class="secondary" id="exportCloud" hidden>Exportar agenda e pendências</button>
@@ -235,12 +315,14 @@
         <input hidden type="file" id="importFile" accept="application/json,.json">
       </div>
     </div>
+
     <div id="installHelp" class="note install-note">
       <h3>Instalar no celular</h3>
-      <p>iPhone: no Safari, Compartilhar → Adicionar à Tela de Início. Android: no Chrome, menu ⋮ → Instalar app.</p>
+      <p class="hint">Tenha acesso rápido em tela cheia e uso offline. No iPhone (Safari): Compartilhar → Adicionar à Tela de Início. No Android (Chrome): menu ⋮ → Instalar app.</p>
       <button id="installBtn" hidden>Instalar aplicativo</button>
     </div>
-    <footer>Agenda sincronizada com Supabase. Sem internet, as alterações ficam pendentes neste aparelho até o envio. Versão 2.13.1.</footer>
+
+    <footer>Agenda sincronizada com Supabase. Sem internet, as alterações ficam pendentes neste aparelho até o envio. Versão 2.14.0.</footer>
   </section>
 </section>
 
@@ -249,30 +331,42 @@
 
 <dialog id="goalDialog">
   <form id="goalForm">
-    <h2 id="goalDialogTitle">Objetivo e próxima prova</h2>
+    <div class="dialog-head">
+      <h2 id="goalDialogTitle">Objetivo e próxima prova</h2>
+      <button type="button" class="dialog-close" data-close="goalDialog" aria-label="Fechar">×</button>
+    </div>
     <label>Objetivo<textarea id="goalInput" maxlength="300" rows="3" placeholder="Ex.: completar minha primeira meia maratona"></textarea></label>
-    <label>Próxima prova<input id="raceInput" maxlength="160" placeholder="Nome da prova"></label>
-    <label>Data da prova<input id="raceDateInput" type="date"></label>
+    <div class="form-row">
+      <label>Próxima prova<input id="raceInput" maxlength="160" placeholder="Nome da prova"></label>
+      <label>Data da prova<input id="raceDateInput" type="date"></label>
+    </div>
     <p class="hint">Disponível para você e os administradores. Para limpar os dados, apague os campos e salve.</p>
-    <p id="goalError" class="hint" role="alert"></p>
+    <p id="goalError" class="hint pace-error" role="alert"></p>
     <div class="buttons"><button class="secondary" type="button" data-close="goalDialog">Cancelar</button><button type="submit">Salvar</button></div>
   </form>
 </dialog>
 
 <dialog id="sessionDialog">
   <form id="sessionForm">
-    <h2 id="sessionTitle">Novo treino</h2>
+    <div class="dialog-head">
+      <h2 id="sessionTitle">Novo treino</h2>
+      <button type="button" class="dialog-close" data-close="sessionDialog" aria-label="Fechar">×</button>
+    </div>
     <input id="sessionId" type="hidden">
-    <label>Dia<input id="trainingDate" type="date" required></label>
-    <label>Período
-      <select id="periodInput"><option>Manhã</option><option>Tarde</option><option>Noite</option><option>Não definido</option></select>
-    </label>
-    <label>Treino<input id="titleInput" required maxlength="160"></label>
-    <label>Descrição e orientação<textarea id="descriptionInput" maxlength="20000"></textarea></label>
-    <label>Distância planejada (km)<input id="plannedInput" type="number" min="0" max="1000" step="0.01" inputmode="decimal"></label>
-    <label>Planejamento
-      <select id="stateInput"><option value="planned">Planejado</option><option value="open">A definir</option></select>
-    </label>
+    <div class="form-row">
+      <label>Dia<input id="trainingDate" type="date" required></label>
+      <label>Período
+        <select id="periodInput"><option>Manhã</option><option>Tarde</option><option>Noite</option><option>Não definido</option></select>
+      </label>
+    </div>
+    <label>Treino<input id="titleInput" required maxlength="160" placeholder="Ex.: Rodagem leve 8 km"></label>
+    <label>Descrição e orientação<textarea id="descriptionInput" maxlength="20000" placeholder="Aquecimento, ritmo, pausas ou orientações…"></textarea></label>
+    <div class="form-row">
+      <label>Distância planejada (km)<input id="plannedInput" type="number" min="0" max="1000" step="0.01" inputmode="decimal" placeholder="Ex.: 10"></label>
+      <label>Planejamento
+        <select id="stateInput"><option value="planned">Planejado</option><option value="open">A definir</option></select>
+      </label>
+    </div>
     <fieldset>
       <legend>Atletas</legend>
       <p class="hint">Selecione as pessoas que receberão este treino.</p>
@@ -288,7 +382,10 @@
 
 <dialog id="planDialog">
   <form id="planForm">
-    <h2>Colar plano</h2>
+    <div class="dialog-head">
+      <h2>Colar plano</h2>
+      <button type="button" class="dialog-close" data-close="planDialog" aria-label="Fechar">×</button>
+    </div>
     <div id="planStep1">
       <p class="hint">Cole o plano no formato combinado (lista JSON). Nada é salvo antes de você revisar e confirmar.</p>
       <label>Plano<textarea id="planText" rows="8" spellcheck="false" placeholder='[{"data":"2026-11-13","titulo":"Rodagem leve 8-10 km","descricao":"Ritmo solto.","km":8}]'></textarea></label>
@@ -316,16 +413,21 @@
 
 <dialog id="resultDialog">
   <form id="resultForm">
-    <h2>Meu resultado</h2>
-    <p id="resultTitle"></p>
+    <div class="dialog-head">
+      <h2>Meu resultado</h2>
+      <button type="button" class="dialog-close" data-close="resultDialog" aria-label="Fechar">×</button>
+    </div>
+    <p id="resultTitle" class="dialog-subtitle"></p>
     <input id="resultSession" type="hidden">
     <label>Situação
       <select id="resultStatus"><option value="done">Realizado</option><option value="planned">Planejado</option><option value="skipped">Não realizado</option></select>
     </label>
-    <label>Distância realizada (km)<input id="actualInput" type="number" min="0" max="1000" step="0.01" inputmode="decimal"></label>
-    <label>Tempo (horas:minutos:segundos)<input id="durationInput" placeholder="00:45:30" inputmode="text" pattern="[0-9]{1,3}:[0-5][0-9]:[0-5][0-9]"></label>
+    <div class="form-row">
+      <label>Distância realizada (km)<input id="actualInput" type="number" min="0" max="1000" step="0.01" inputmode="decimal" placeholder="Ex.: 10,2"></label>
+      <label>Tempo (hh:mm:ss)<input id="durationInput" placeholder="00:45:30" inputmode="text" pattern="[0-9]{1,3}:[0-5][0-9]:[0-5][0-9]"></label>
+    </div>
     <p id="pacePreview" class="hint">Pace: —</p>
-    <label>Observações<textarea id="notesInput" maxlength="20000"></textarea></label>
+    <label>Observações<textarea id="notesInput" maxlength="20000" placeholder="Como se sentiu, terreno, clima…"></textarea></label>
     <div class="buttons">
       <button class="secondary" type="button" data-close="resultDialog">Cancelar</button>
       <button type="submit">Salvar meu resultado</button>
@@ -334,7 +436,10 @@
 </dialog>
 
 <dialog id="stravaConfirm">
-  <h2 id="stravaConfirmTitle"></h2>
+  <div class="dialog-head">
+    <h2 id="stravaConfirmTitle"></h2>
+    <button type="button" class="dialog-close" data-strava-close="stravaConfirm" aria-label="Fechar">×</button>
+  </div>
   <p id="stravaConfirmText"></p>
   <div class="buttons">
     <button type="button" class="secondary" data-strava-close="stravaConfirm">Cancelar</button>
@@ -344,7 +449,10 @@
 
 <dialog id="stravaLinkDialog">
   <form id="stravaLinkForm">
-    <h2>Vincular meu resultado</h2>
+    <div class="dialog-head">
+      <h2>Vincular meu resultado</h2>
+      <button type="button" class="dialog-close" data-strava-close="stravaLinkDialog" aria-label="Fechar">×</button>
+    </div>
     <p id="stravaLinkActivity"></p>
     <div id="stravaLinkExisting">
       <label>Treino da agenda<select id="stravaSession"></select></label>
@@ -374,5 +482,3 @@
 <script type="module" src="./app.js"></script>
 </body>
 </html>
-
-

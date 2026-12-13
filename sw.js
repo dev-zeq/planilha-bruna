@@ -1,4 +1,4 @@
-const CACHE='treinos-shell-v2.13.1';
+const CACHE='treinos-shell-v2.14.0';
 const SDK='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.81.1/dist/umd/supabase.js';
 const ASSETS=['./','./index.html','./styles.css','./app.js','./evolution.mjs','./admin.mjs','./core.mjs','./strava-client.mjs','./strava-suggest.mjs','./pace.mjs','./pace-ui.mjs','./icon-512.png','./manifest.webmanifest','./icon.svg',SDK];
 const urls=ASSETS.map(p=>new URL(p,self.registration.scope).href);
