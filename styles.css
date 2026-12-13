@@ -436,6 +436,16 @@ textarea { min-height: 96px; resize: vertical; }
   display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; column-gap: 10px; row-gap: 7px; align-items: center;
   background: var(--card); border: 1px solid var(--line); border-radius: 15px; padding: 13px;
 }
+/* Evolution cards contain full-width text, unlike the old ranking rows. */
+.rank li.note {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.rank li.note > * { min-width: 0; }
+.rank li.note > button { max-width: 100%; }
 .rank li.me { border-color: var(--primary); box-shadow: 0 0 0 1px #18d2b433 inset; }
 .rank li.rank-1 { background: linear-gradient(145deg, #241d0b 0%, #121822 100%); border-color: #8c6416; }
 .rank li.rank-2 { background: linear-gradient(145deg, #172230 0%, #111822 100%); border-color: #46607d; }

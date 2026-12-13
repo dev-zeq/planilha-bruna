@@ -4,6 +4,20 @@ const assert=(value,text)=>{if(!value)throw Error(text);};
 const submit=id=>$(id).dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));
 const login=async email=>{$('email').value=email;$('password').value='test-only-password';submit('authForm');await wait(()=>!$('appPanel').hidden);await wait(()=>document.querySelectorAll('[data-filter]').length===3);};
 const statusSynced=()=>$('statusMessage').textContent.includes('Todas as alterações');
+// The evolution cards must remain readable at the mobile test viewport.
+const checkEvolutionLayout=()=>{
+ for(const card of $('rankList').querySelectorAll('li')){
+  const box=card.getBoundingClientRect();
+  const items=[...card.children].filter(el=>getComputedStyle(el).display!=='none');
+  let previousBottom=box.top;
+  for(const item of items){
+   const rect=item.getBoundingClientRect();
+   assert(rect.left>=box.left-1&&rect.right<=box.right+1,'evolution item exceeds its card');
+   assert(rect.top>=previousBottom-1,'evolution card items overlap');
+   previousBottom=rect.bottom;
+  }
+ }
+};
 try{
  if(state.invitation){await wait(()=>$('authTitle').textContent==='Definir nova senha');assert($('appPanel').hidden,'invite waits for password');$('password').value='test-only-new-password';submit('authForm');await wait(()=>!$('appPanel').hidden);assert(state.passwordSet,'invitation password saved');await wait(()=>document.querySelectorAll('[data-filter]').length===3);$('logout').click();await wait(()=>!$('authPanel').hidden);}
  await wait(()=>$('statusMessage').textContent.includes('Entre para'));
@@ -86,13 +100,13 @@ try{
  // Administrators get the student tools; ordinary accounts get none of them.
  {$('logout').click();await wait(()=>!$('authPanel').hidden);state.admin=true;await login('a@example.invalid');await wait(statusSynced);
  document.querySelector('[data-tab="account"]').click();await wait(()=>!$('adminPanel').hidden);assert(!document.querySelector('[data-tab="rank"]').hidden&&$('rankTabLabel').textContent==='Alunos'&&!$('backupNote').hidden,'admin sees students and backups');document.querySelector('[data-tab="rank"]').click();assert($('rankList').textContent.includes('Bruna')&&$('rankList').querySelector('[data-evo-user]'),'admin sees student list and controls');
- assert($('rankList').textContent.includes('sem resultado visível')&&$('evolutionHint').textContent.includes('não são necessariamente'),'admin sees correctly qualified missing results');
+ assert($('rankList').textContent.includes('sem resultado visível')&&$('evolutionHint').textContent.includes('não são necessariamente'),'admin sees correctly qualified missing results');checkEvolutionLayout();
  document.querySelector('[data-goal-user="b"]').click();$('goalInput').value='Correr meia maratona';$('raceInput').value='Prova & Sol';$('raceDateInput').value='2027-03-21';submit('goalForm');await wait(()=>!$('goalDialog').open);
  assert(state.goals.some(g=>g.user_id==='b'&&g.goal==='Correr meia maratona'&&g.race_name==='Prova & Sol'),'admin saves student goal');
  assert($('rankList').textContent.includes('Correr meia maratona')&&$('rankList').textContent.includes('Prova & Sol'),'admin sees goal and race');
  $('studentName').value='Aluna Teste';$('studentEmail').value='Aluna.Teste@Example.invalid';submit('studentForm');await wait(()=>state.authorized.length===1);assert(state.authorized[0].p_email==='aluna.teste@example.invalid'&&state.authorized[0].p_name==='Aluna Teste','student authorization is normalised');await wait(()=>$('adminStudents').textContent.includes('Aluna Teste — aguardando cadastro'));
  $('logout').click();await wait(()=>!$('authPanel').hidden);state.admin=false;await login('b@example.invalid');await wait(statusSynced);assert($('adminPanel').hidden&&!document.querySelector('[data-tab="rank"]').hidden&&$('rankTabLabel').textContent==='Evolução'&&$('backupNote').hidden,'ordinary account has individual evolution without admin tools');document.querySelector('[data-tab="rank"]').click();assert($('rankList').textContent.includes('Minha evolução')&&!$('rankList').querySelector('[data-evo-user]'),'student sees only own evolution');
- assert($('rankList').textContent.includes('Histórico no período')&&$('rankList').querySelectorAll('li').length===1,'student sees individual history only');
+ assert($('rankList').textContent.includes('Histórico no período')&&$('rankList').querySelectorAll('li').length===1,'student sees individual history only');checkEvolutionLayout();
  assert($('rankList').textContent.includes('Correr meia maratona')&&$('rankList').textContent.includes('Prova & Sol'),'student sees own goal');
  document.querySelector('[data-goal-user="b"]').click();$('goalInput').value='Minha primeira meia';submit('goalForm');await wait(()=>!$('goalDialog').open);
  assert(state.goals.find(g=>g.user_id==='b').goal==='Minha primeira meia','student edits own goal');
