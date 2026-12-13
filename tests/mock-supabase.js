@@ -2,7 +2,7 @@
 (() => {
  const users=[{id:'a',email:'a@example.invalid'},{id:'b',email:'b@example.invalid'},{id:'c',email:'c@example.invalid'}];
  const members=users.map((u,i)=>({user_id:u.id,group_id:'g',display_name:['Ezequiel','Bruna','Renato Cirino'][i]}));
- const state={sessions:[],results:[],operations:new Set(),user:null,callback:()=>{},offline:false};
+ const state={sessions:[],results:[],operations:new Set(),authorized:[],admin:false,user:null,callback:()=>{},offline:false};
  state.invitation=new URLSearchParams(location.hash.slice(1)).get('type')==='invite';if(state.invitation)state.user=users[0];
  state.stravaConfigured=true;state.stravaConnections={a:{athlete_id:123,athlete_name:'Atleta A privado'}};state.stravaActivities=[{user_id:'a',activity_id:456,name:'Corrida privada A',device_name:'Garmin Forerunner 255',local_date:'2026-11-11',distance_m:10000,moving_seconds:2400,start_date:'2026-11-11T09:00:00Z'}];state.stravaCalls=[];state.stravaLinks=[];state.stravaActivities.push(...[457,458].map((id,i)=>({user_id:'a',activity_id:id,name:['Warmup A','Cooldown A'][i],local_date:'2026-11-11',distance_m:3000,moving_seconds:[1080,990][i],start_date:'2026-11-11T09:00:00Z'})));
  const tables={training_strava_activities:state.stravaActivities,training_strava_result_activities:state.stravaLinks,training_members:members,training_sessions:state.sessions,training_results:state.results};
@@ -16,6 +16,9 @@
   if(state.offline)return {error:{message:'Failed to fetch'}};
   if(name==='set_strava_sharing'){members.find(m=>m.user_id===state.user.id).strava_shared_at=args.p_share?new Date().toISOString():null;return {data:null};}
   if(name==='claim_training_invitation')return {data:'g'};
+  if(name==='training_is_admin')return {data:Boolean(state.admin)};
+  if(name==='training_admin_students')return {data:[{display_name:'Aluno A',user_id:'a',status:'ativo'},...state.authorized.map(x=>({display_name:x.p_name,user_id:null,status:'pendente'}))]};
+  if(name==='training_admin_authorize_student'){state.authorized.push(args);return {data:true};}
   if(state.operations.has(op_id))return {data:null};
   const d=body.data;
   if(body.kind==='create'||body.kind==='import'){if(!state.sessions.some(s=>s.id===d.id))state.sessions.push({...d,version:1,deleted_at:null});}
@@ -37,3 +40,5 @@
  }};
  window.supabase={createClient:()=>{history.replaceState(null,'',location.pathname);return client;}};
 })();
+
+

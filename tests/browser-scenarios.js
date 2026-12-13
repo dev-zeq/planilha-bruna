@@ -8,7 +8,7 @@ try{
  if(state.invitation){await wait(()=>$('authTitle').textContent==='Definir nova senha');assert($('appPanel').hidden,'invite waits for password');$('password').value='test-only-new-password';submit('authForm');await wait(()=>!$('appPanel').hidden);assert(state.passwordSet,'invitation password saved');await wait(()=>document.querySelectorAll('[data-filter]').length===3);$('logout').click();await wait(()=>!$('authPanel').hidden);}
  await wait(()=>$('statusMessage').textContent.includes('Entre para'));
  await login('a@example.invalid');await wait(statusSynced);
- $('new').click();assert($('sessionDialog').open,'new dialog');$('titleInput').value='<img src=x onerror=alert(1)>';$('trainingDate').value=new Date().toISOString().slice(0,10);$('plannedInput').value='10';submit('sessionForm');
+ $('new').click();assert($('sessionDialog').open,'new dialog');$('titleInput').value='<img src=x onerror=alert(1)>';$('trainingDate').value=new Date().toISOString().slice(0,10);$('plannedInput').value='10';for(const target of $('targets').querySelectorAll('input'))target.checked=true;submit('sessionForm');
  await wait(()=>state.sessions.length===1);await wait(statusSynced);
  assert(!document.querySelector('#days img'),'XSS title escaped');
  document.querySelector('[data-result]').click();$('actualInput').value='10';$('durationInput').value='00:40:00';submit('resultForm');await wait(()=>state.results.length===1);await wait(statusSynced);
@@ -83,5 +83,12 @@ try{
  assert(!state.stravaLinks.some(l=>l.activity_id===901),'the 17 m recording was not linked');
  await wait(()=>$('stravaSuggestionCreate').hidden);assert($('stravaMessage').textContent.includes('Treino criado'),'user is told what happened');
  assert(state.sessions.length===before+1,'exactly one workout was created');}
- const result=document.createElement('pre');result.id='smoke-result';result.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere';result.textContent='PASS: invite password setup, login A/B/C, shared create/edit/delete, own completion, grouped warmup/main/cooldown, private Strava panel reset, manual sync and explicit CAS link, escaped HTML, persisted network failure, retry and CAS conflict';document.body.append(result);
+ // Administrators get the student tools; ordinary accounts get none of them.
+ {$('logout').click();await wait(()=>!$('authPanel').hidden);state.admin=true;await login('a@example.invalid');await wait(statusSynced);
+ document.querySelector('[data-tab="account"]').click();await wait(()=>!$('adminPanel').hidden);assert(!document.querySelector('[data-tab="rank"]').hidden&&!$('backupNote').hidden,'admin sees ranking and backups');
+ $('studentName').value='Aluna Teste';$('studentEmail').value='Aluna.Teste@Example.invalid';submit('studentForm');await wait(()=>state.authorized.length===1);assert(state.authorized[0].p_email==='aluna.teste@example.invalid'&&state.authorized[0].p_name==='Aluna Teste','student authorization is normalised');await wait(()=>$('adminStudents').textContent.includes('Aluna Teste — aguardando cadastro'));
+ $('logout').click();await wait(()=>!$('authPanel').hidden);state.admin=false;await login('b@example.invalid');await wait(statusSynced);assert($('adminPanel').hidden&&document.querySelector('[data-tab="rank"]').hidden&&$('backupNote').hidden,'ordinary account has no admin tools');assert(!document.querySelector('[data-tab="strava"]').hidden,'Strava stays available on the official origin and local tests');}
+ const result=document.createElement('pre');result.id='smoke-result';result.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere';result.textContent='PASS: administrator student authorization and role-based tabs, invite password setup, login A/B/C, shared create/edit/delete, own completion, grouped warmup/main/cooldown, private Strava panel reset, manual sync and explicit CAS link, escaped HTML, persisted network failure, retry and CAS conflict';document.body.append(result);
 }catch(error){const result=document.createElement('pre');result.id='smoke-result';result.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere';result.textContent='FAIL: '+error.stack+'; STATUS: '+$('statusMessage').textContent;document.body.append(result);}
+
+

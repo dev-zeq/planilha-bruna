@@ -203,6 +203,18 @@
   </section>
 
   <section id="tabAccount" hidden>
+    <div class="note" id="adminPanel" hidden>
+      <h2 class="section-title">Administração de alunos</h2>
+      <p class="hint">Selecione uma pessoa para ver e organizar os treinos.</p>
+      <div id="adminStudents"></div>
+      <form id="studentForm" autocomplete="off">
+        <h3>Autorizar novo aluno</h3>
+        <p class="hint">O aluno cria a conta com este mesmo e-mail e confirma pelo link recebido. Depois disso, vê somente a própria planilha.</p>
+        <label>Nome do aluno<input id="studentName" type="text" maxlength="80" required></label>
+        <label>E-mail do aluno<input id="studentEmail" type="email" maxlength="254" autocomplete="off" required></label>
+        <button id="studentSubmit" type="submit">Autorizar acesso</button>
+      </form>
+    </div>
     <div class="note">
       <h2 class="section-title" id="accountName"></h2>
       <p class="hint">Use “Sair” ao usar um aparelho compartilhado.</p>
@@ -211,7 +223,7 @@
         <button class="secondary" id="logout">Sair</button>
       </div>
     </div>
-    <div class="note">
+    <div class="note" id="backupNote" hidden>
       <h3>Backups e dados deste aparelho</h3>
       <p>Seus treinos antigos continuam guardados neste navegador. Exporte um backup antes de importar para a agenda compartilhada.</p>
       <div class="actions wrap-actions">
@@ -227,7 +239,7 @@
       <p>iPhone: no Safari, Compartilhar → Adicionar à Tela de Início. Android: no Chrome, menu ⋮ → Instalar app.</p>
       <button id="installBtn" hidden>Instalar aplicativo</button>
     </div>
-    <footer>Agenda sincronizada com Supabase. Sem internet, as alterações ficam pendentes neste aparelho até o envio. Versão 2.9.0.</footer>
+    <footer>Agenda sincronizada com Supabase. Sem internet, as alterações ficam pendentes neste aparelho até o envio. Versão 2.10.1.</footer>
   </section>
 </section>
 
@@ -250,7 +262,7 @@
     </label>
     <fieldset>
       <legend>Atletas</legend>
-      <p class="hint">Sem seleção: todos os integrantes, incluindo futuros atletas.</p>
+      <p class="hint">Selecione as pessoas que receberão este treino.</p>
       <div id="targets" class="targets"></div>
     </fieldset>
     <p class="hint">Os resultados são registrados separadamente por cada atleta.</p>
@@ -349,3 +361,5 @@
 <script type="module" src="./app.js"></script>
 </body>
 </html>
+
+
