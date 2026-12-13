@@ -1,6 +1,6 @@
 # Treinos para Renato e alunos
 
-Estado: planejamento; nenhuma alteração de acesso ou banco aplicada.
+Estado (2026-12-12): primeira versão publicada em https://treinos-renato.pages.dev/ com cadastro de alunos liberado para administradores; teste ponta a ponta com conta real pendente. Detalhes e pendências em `progress.md`.
 
 ## Objetivo
 
