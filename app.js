@@ -9,16 +9,20 @@ const $=id=>document.getElementById(id);
 const URL_API='https://hzcqlygvzxxnvpywzppp.supabase.co';
 const PUBLIC_KEY='sb_publishable_CVtGBZ41EnVTtVsD4yu-Ug_AdiK2J-l';
 const STRAVA_ORIGINS=['https://treinos.paceplus.app'];
-const stravaAvailable=STRAVA_ORIGINS.includes(location.origin)||['127.0.0.1','localhost'].includes(location.hostname);
+// The design preview (preview.html) runs on fictional in-memory data only.
+const demo=window.TREINOS_DEMO===true;
+const stravaAvailable=STRAVA_ORIGINS.includes(location.origin)||['127.0.0.1','localhost'].includes(location.hostname)||demo;
 let goals=[],goalsAvailable=false,goalVersion=0,goalUser=null;
-let isAdmin=false;let stravaUI=null;let client,user=null,group=null,members=[],base={sessions:[],results:[]},week=monday(),viewing=null,tab='week',rankRange='week',scrollToToday=false,syncing=false,refreshAgain=false,generation=0,refreshPromise=null,authMode='login',formVersion=0,resultVersion=0;
+let isAdmin=false;let stravaUI=null;let hasData=false;const expanded=new Set();let toastTimer=0;let client,user=null,group=null,members=[],base={sessions:[],results:[]},week=monday(),viewing=null,tab='week',rankRange='week',scrollToToday=false,syncing=false,refreshAgain=false,generation=0,refreshPromise=null,authMode='login',formVersion=0,resultVersion=0;
 const snapshotKey=uid=>`treinos:cloud:v2:${uid}`;
 const queueKey=uid=>`treinos:queue:v2:${uid}`;
 const read=(key,fallback)=>{const raw=localStorage.getItem(key);return raw===null?fallback:JSON.parse(raw);};
 const queue=uid=>read(queueKey(uid),[]);
 function write(key,value){localStorage.setItem(key,JSON.stringify(value));}
 // Routine confirmations stay available to screen readers; the header pill shows the state.
-function message(text,error=false,quiet=false){const el=$('statusMessage');el.textContent=text;el.classList.toggle('error',error);el.classList.toggle('quiet',quiet&&!error);updateSync();}
+// Information fades from view after a few seconds (it stays readable to screen readers); errors stay until tapped.
+function message(text,error=false,quiet=false){const el=$('statusMessage');el.textContent=text;el.classList.toggle('error',error);el.classList.toggle('quiet',quiet&&!error);el.classList.remove('faded');clearTimeout(toastTimer);if(!error&&!quiet)toastTimer=setTimeout(()=>el.classList.add('faded'),4500);updateSync();}
+$('statusMessage').onclick=()=>$('statusMessage').classList.add('faded');
 function errorText(error){
  const m=error?.message||String(error);
  if(/Invalid login credentials/i.test(m))return 'E-mail ou senha incorretos.';
@@ -55,8 +59,34 @@ function weekLabel(start,end){
  if(start.getMonth()===end.getMonth())return `${start.getDate()} a ${end.getDate()} de ${monthLong.format(end)}${year}`;
  return `${start.getDate()} de ${monthShort.format(start).replace('.','')} a ${end.getDate()} de ${monthShort.format(end).replace('.','')}${year}`;
 }
+const ico=name=>`<svg class="i" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+const PERIOD_ICON={'Manhã':['sun','morning'],'Tarde':['sunset','afternoon'],'Noite':['moon','night']};
+const DAY_MS=86400000;
+const noon=iso=>new Date(iso+'T12:00:00');
+const daysUntil=iso=>Math.round((noon(iso)-noon(isoLocal(new Date())))/DAY_MS);
+const dateBR=iso=>iso.slice(8,10)+'/'+iso.slice(5,7)+'/'+iso.slice(0,4);
+const dayMonth=new Intl.DateTimeFormat('pt-BR',{day:'numeric',month:'short'});
+const memberName=id=>members.find(m=>m.user_id===id)?.display_name||'';
+const initials=name=>{const parts=String(name||'?').trim().split(/\s+/).filter(Boolean);return ((parts[0]?.[0]||'?')+(parts.length>1?parts.at(-1)[0]:'')).toUpperCase();};
+const tone=id=>Math.max(0,members.findIndex(m=>m.user_id===id))%5;
+const fold=text=>String(text||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
+// "45:30" below one hour, "1:05:10" above it: easier to read than "00:45:30".
+function shortDuration(seconds){if(seconds==null)return '';const h=Math.floor(seconds/3600),m=Math.floor(seconds/60)%60,s=seconds%60;return (h?h+':'+String(m).padStart(2,'0'):String(m))+':'+String(s).padStart(2,'0');}
+function paceValue(km,seconds){const p=paceText(km,seconds);return p==='—'?'':p.replace('/km','');}
+function countdownHTML(iso){
+ if(!iso)return '';const n=daysUntil(iso);
+ if(n<0)return '';
+ if(n===0)return '<span class="countdown"><b>Hoje</b><small>é a prova</small></span>';
+ return `<span class="countdown"><b>${n}</b><small>${n===1?'dia':'dias'}</small></span>`;
+}
+function raceWhen(goal){
+ if(!goal?.race_date)return '';
+ const n=daysUntil(goal.race_date);
+ return dateBR(goal.race_date)+(n<0?' · prova realizada':n===0?' · é hoje':n===1?' · é amanhã':` · faltam ${n} dias`);
+}
 function updateSync(){
  const el=$('syncState');
+ $('offlineBanner').hidden=!user||!group||navigator.onLine;
  if(!user||!group){el.hidden=true;return;}
  const q=queue(user.id);
  const [text,kind]=!navigator.onLine?['Sem internet','warn']
@@ -68,41 +98,71 @@ function updateSync(){
 }
 function sessionCard(s,result,own,stravaPrivate,todayISO){
  const done=result?.status==='done',state=sessionState(s,result,todayISO);
- const tag=s.pending?'Aguardando envio':SESSION_STATES[state];
- const periodTone=s.period==='Manhã'?'morning':s.period==='Tarde'?'afternoon':s.period==='Noite'?'night':'';
- const chips=[s.period!=='Não definido'?`<span class="chip ${periodTone}">${esc(s.period)}</span>`:'',s.planned_km!=null?`<span class="chip km-plan">${esc(fmtKm(s.planned_km)+' km planejados')}</span>`:''].filter(Boolean).join('');
+ const label=s.pending?'Aguardando envio':SESSION_STATES[state];
+ const [icon,periodTone]=PERIOD_ICON[s.period]||['',''];
+ const when=icon?`<span class="entry-when ${periodTone}">${ico(icon)}${esc(s.period)}</span>`:'<span class="entry-when"></span>';
+ const tag=label&&(s.pending||state!=='today')?`<span class="tag ${s.pending?'pending':state}">${state==='done'&&!s.pending?ico('check'):''}${esc(label)}</span>`:'';
+ const chips=s.planned_km!=null?`<div class="meta"><span class="chip km-plan">${esc(fmtKm(s.planned_km))} km planejados</span></div>`:'';
+ let desc='';
+ if(s.description){
+  const long=s.description.length>220||s.description.split('\n').length>4,open=expanded.has(s.id);
+  desc=`<div class="desc-wrap"><p class="desc${long&&!open?' clamp':''}">${esc(s.description)}</p>${long?`<button type="button" class="link-btn" data-expand="${esc(s.id)}" aria-expanded="${open}">${open?'Mostrar menos':'Ver orientação completa'}</button>`:''}</div>`;
+ }
  let outcome='';
  if(done){
-  const pills=[['res-done','✓ Feito']];
-  if(result.actual_km!=null)pills.push(['res-km',fmtKm(result.actual_km)+' km']);
-  if(result.duration_seconds!=null)pills.push(['res-time',durationText(result.duration_seconds)],['res-pace',paceText(result.actual_km,result.duration_seconds)]);
-  if(result.source==='strava')pills.push(['res-strava',stravaPrivate?'Strava (privado)':'Strava']);
+  const km=result.actual_km,sec=result.duration_seconds,pace=paceValue(km,sec);
+  if(km!=null||sec!=null)outcome=`<dl class="result-stats"><div><dt>Distância</dt><dd>${km!=null?`${esc(fmtKm(km))} <small>km</small>`:'—'}</dd></div><div><dt>Tempo</dt><dd>${sec!=null?esc(shortDuration(sec)):'—'}</dd></div><div><dt>Pace</dt><dd>${pace?`${esc(pace)} <small>/km</small>`:'—'}</dd></div></dl>`;
+  else outcome='<p class="result-line">Concluído, sem distância ou tempo registrados</p>';
+  const source=[];
+  if(result.source==='strava')source.push(`<span class="src strava">${ico('pulse')}${stravaPrivate?'Strava (privado)':'Strava'}</span>`);
   // Credit the recording device, as the Strava API policy requires for Garmin data.
-  if(result.source_device)pills.push(['res-device',result.source_device]);
-  if(result.pending)pills.push(['res-pending','envio pendente']);
-  outcome=`<div class="result ok">${pills.map(([cls,txt])=>`<span class="res-pill ${cls}">${esc(txt)}</span>`).join(' ')}</div>`;
- }else if(result?.status==='skipped')outcome=`<p class="result skip">Não realizado${result.pending?' · envio pendente':''}</p>`;
- else if(!own)outcome='<p class="result none">Ainda não registrado</p>';
+  if(result.source_device)source.push(`<span class="src">${esc(result.source_device)}</span>`);
+  if(result.pending)source.push('<span class="src pending">envio pendente</span>');
+  if(source.length)outcome+=`<div class="result-source">${source.join('')}</div>`;
+ }else if(result?.status==='skipped')outcome=`<p class="result-line">Marcado como não realizado${result.pending?' · envio pendente':''}</p>`;
+ else if(!own)outcome='<p class="result-line">Ainda não registrado</p>';
  if(result?.notes)outcome+=`<p class="notes">${esc(result.notes)}</p>`;
- return `<article class="entry ${state}"><div class="head"><strong>${esc(s.title)}</strong>${tag?`<span class="tag${s.pending?'':' '+state}">${tag}</span>`:''}<details class="menu"><summary aria-label="Mais ações">⋯</summary><div><button class="secondary" data-edit="${s.id}">Editar</button><button class="danger" data-delete="${s.id}">Excluir</button></div></details></div>${chips?`<div class="meta">${chips}</div>`:''}${s.description?`<p class="desc">${esc(s.description)}</p>`:''}${outcome}${own?`<button class="full${(result&&result.status!=='planned')||state==='planned'||state==='open'?' secondary':''}" data-result="${s.id}">${done?'Meu resultado':'Concluir treino'}</button>`:''}</article>`;
+ const hasResult=result&&result.status!=='planned';
+ const action=own?`<button class="full${hasResult||state==='planned'||state==='open'?' secondary':''}" data-result="${s.id}">${hasResult?'Editar resultado':'Registrar resultado'}</button>`:'';
+ return `<article class="entry ${state}"><div class="entry-top">${when}${tag}<details class="menu"><summary aria-label="Mais ações">${ico('more')}</summary><div><button class="secondary" data-edit="${s.id}">${ico('edit')}Editar treino</button><button class="danger" data-delete="${s.id}">${ico('trash')}Excluir</button></div></details></div><h3 class="entry-title">${esc(s.title)}</h3>${chips}${desc}${outcome}${action}</article>`;
+}
+function weekEyebrow(start){
+ const diff=Math.round((noon(isoLocal(start))-noon(isoLocal(monday())))/(7*DAY_MS));
+ return diff===0?'Esta semana':diff===-1?'Semana passada':diff===1?'Próxima semana':diff<0?`Há ${-diff} semanas`:`Daqui a ${diff} semanas`;
+}
+function renderRaceBanner(){
+ const el=$('raceBanner');
+ const own=viewing===user.id,goal=goals.find(g=>g.user_id===viewing),canEdit=goalsAvailable&&(own||isAdmin);
+ if(!goalsAvailable||(!goal?.race_name&&!goal?.goal&&!own)){el.hidden=true;setHTML(el,'');return;}
+ let html;
+ if(goal?.race_name)html=`<span class="card-icon">${ico('flag')}</span><span class="race-text"><small>Próxima prova</small><strong>${esc(goal.race_name)}</strong>${goal.race_date?`<small>${esc(raceWhen(goal))}</small>`:''}</span>${countdownHTML(goal.race_date)}`;
+ else if(goal?.goal)html=`<span class="card-icon">${ico('target')}</span><span class="race-text"><small>Objetivo</small><strong>${esc(goal.goal)}</strong></span>`;
+ else html=`<span class="card-icon">${ico('target')}</span><span class="race-text"><strong>Defina seu objetivo e próxima prova</strong><small>Ajuda você e o treinador a manter o foco</small></span>`;
+ const tag=canEdit?'button':'div';
+ const next=`<${tag} ${canEdit?`type="button" data-goal-user="${esc(viewing)}" aria-label="Objetivo e próxima prova: editar"`:''} class="race-inner">${html}</${tag}>`;
+ el.hidden=false;setHTML(el,next);
 }
 function render(){
  if(!user||!group)return;
  // Each account opens on its own schedule; another athlete is shown only on request.
  if(!members.some(m=>m.user_id===viewing))viewing=user.id;
  const own=viewing===user.id,q=queue(user.id),v=view(),end=addDays(week,6),from=isoLocal(week),to=isoLocal(end),todayISO=isoLocal(new Date());
- $('accountName').textContent=members.find(m=>m.user_id===user.id)?.display_name||user.email;
+ const me=members.find(m=>m.user_id===user.id)?.display_name||user.email;
+ $('accountName').textContent=me;$('accountEmail').textContent=user.email&&user.email!==me?user.email:'';$('accountAvatar').textContent=initials(me);$('accountAvatar').dataset.tone=tone(user.id);
  $('viewingStudent').hidden=own;
- $('viewingStudentName').textContent=own?'':'Planilha de '+(members.find(m=>m.user_id===viewing)?.display_name||'aluno');
+ $('viewingStudentName').textContent=own?'':'Planilha de '+(memberName(viewing)||'aluno');
  const people=[...members].sort((a,b)=>(b.user_id===user.id)-(a.user_id===user.id));
- setHTML($('filters'),people.map(m=>{const tone=Math.max(0,members.findIndex(x=>x.user_id===m.user_id))%4;return `<button data-filter="${esc(m.user_id)}" data-tone="${tone}" class="${viewing===m.user_id?'active':''}" aria-pressed="${viewing===m.user_id}"><span class="dot" aria-hidden="true"></span>${esc(m.display_name)}</button>`;}).join(''));
+ setHTML($('filters'),people.map(m=>`<button data-filter="${esc(m.user_id)}" class="${viewing===m.user_id?'active':''}" aria-pressed="${viewing===m.user_id}">${esc(m.display_name)}</button>`).join(''));
+ $('weekEyebrow').textContent=weekEyebrow(week);
  $('period').textContent=weekLabel(week,end);
  $('today').hidden=isoLocal(monday())===from;
  const sessions=v.sessions.filter(s=>s.training_date>=from&&s.training_date<=to&&(!s.target_user_ids.length||s.target_user_ids.includes(viewing)));
  const resultOf=s=>v.results.find(r=>r.session_id===s.id&&r.user_id===viewing);
  const stravaPrivate=!members.find(m=>m.user_id===viewing)?.strava_shared_at;
  const done=sessions.filter(s=>resultOf(s)?.status==='done');
- $('summaryDone').textContent=sessions.length?`${done.length} de ${sessions.length} ${sessions.length===1?'feito':'feitos'}`:'Nenhum treino nesta semana';
+ const plannedKm=sessions.reduce((sum,s)=>sum+(Number(s.planned_km)||0),0);
+ $('summaryDone').textContent=sessions.length?`${done.length} de ${sessions.length} ${sessions.length===1?'treino concluído':'treinos concluídos'}`:'Nenhum treino nesta semana';
+ $('summaryPlanned').textContent=plannedKm>0?`${fmtKm(plannedKm)} km planejados na semana`:'';
  $('summaryKm').textContent=fmtKm(done.reduce((sum,s)=>sum+(Number(resultOf(s).actual_km)||0),0))+' km';
  $('summaryBar').style.width=(sessions.length?Math.round(done.length/sessions.length*100):0)+'%';
  const days=Array.from({length:7},(_,i)=>{
@@ -112,56 +172,89 @@ function render(){
  });
  setHTML($('strip'),days.map(d=>{
   const states=d.rows.map(s=>sessionState(s,resultOf(s),todayISO));
-  const state=!states.length?'':states.includes('late')?'late':states.every(x=>x==='done'||x==='skipped')?'ok':'todo';
+  const state=!states.length?'':states.every(x=>x==='done'||x==='skipped')?'ok':'todo';
   const label=`${d.name} ${d.date.getDate()}: ${d.rows.length?d.rows.length+' treino(s)':'sem treino, tocar para planejar'}`;
   return `<button data-day="${d.iso}" class="${state}${d.iso===todayISO?' today':''}" aria-label="${esc(label)}">${esc(weekdayShort.format(d.date).replace('.',''))}<b>${d.date.getDate()}</b><i></i></button>`;
  }).join(''));
- const empty=days.filter(d=>!d.rows.length).map(d=>d.name);
- const emptyText=empty.length===7?'Nenhum treino nesta semana. Toque em um dia ou em Novo treino para planejar.'
-  :empty.length?cap(empty.length>1?empty.slice(0,-1).join(', ')+' e '+empty.at(-1):empty[0])+' sem treino'
-  :'';
- setHTML($('days'),days.filter(d=>d.rows.length).map(d=>`<section class="day${d.iso===todayISO?' is-today':''}" id="day-${d.iso}"><h2>${d.iso===todayISO?'<span class="day-today">Hoje</span> ':''}<span class="day-name">${esc(d.iso===todayISO?d.name:cap(d.name))} ${d.date.getDate()}</span><span class="day-count">${d.rows.length}</span></h2>${d.rows.map(s=>sessionCard(s,resultOf(s),own,stravaPrivate,todayISO)).join('')}</section>`).join('')+(emptyText?`<p class="empty-days">${esc(emptyText)}</p>`:''));
- if(scrollToToday){
+ renderRaceBanner();
+ let daysHTML;
+ if(!hasData)daysHTML=[0,1].map(()=>'<div class="entry skeleton" aria-hidden="true"><div class="bar w40"></div><div class="bar w70"></div><div class="bar w90"></div></div>').join('');
+ else if(!sessions.length)daysHTML=`<div class="empty-week"><span class="card-icon">${ico('calendar')}</span><strong>Semana livre</strong><p class="hint">${own?'Nenhum treino planejado nesta semana. Toque em um dia ou em Novo treino para planejar.':'Nenhum treino planejado para esta pessoa nesta semana.'}</p></div>`;
+ else daysHTML=days.map(d=>{
+  const isToday=d.iso===todayISO,title=`${cap(d.name)} <span class="day-num">${d.date.getDate()} ${esc(monthShort.format(d.date).replace('.',''))}</span>`;
+  if(!d.rows.length)return `<button type="button" class="day-rest${isToday?' is-today':''}" data-new-day="${d.iso}" aria-label="${esc(cap(d.name)+' '+d.date.getDate()+': sem treino. Adicionar treino')}"><span class="day-rest-name">${isToday?'Hoje · ':''}${esc(cap(d.name))} <em>${d.date.getDate()}</em></span><span class="add">${ico('plus')}Adicionar</span></button>`;
+  return `<section class="day${isToday?' is-today':''}" id="day-${d.iso}"><h2 class="day-head">${isToday?'<span class="day-today">Hoje</span>':''}<span>${title}</span></h2>${d.rows.map(s=>sessionCard(s,resultOf(s),own,stravaPrivate,todayISO)).join('')}</section>`;
+ }).join('');
+ setHTML($('days'),daysHTML);
+ if(scrollToToday&&hasData){
   scrollToToday=false;
   const first=days.find(d=>d.rows.length);
   if(first&&first.iso!==todayISO)document.getElementById('day-'+todayISO)?.scrollIntoView({block:'start'});
  }
  $('queuePanel').hidden=!q.length;
- setHTML($('queuePanel'),`<strong>${q.length} operação(ões) pendente(s) neste aparelho</strong><p>Os dados abaixo ainda precisam ser confirmados pelo servidor.</p>${q.some(o=>o.error)?'<p>Uma operação parou a fila. Exporte as pendências antes de descartá-la. Depois revise o treino atualizado.</p>':''}<ul>${q.filter(o=>o.error).map(o=>`<li>${esc(o.body.data.title||o.body.kind)}: ${esc(o.error)} <button class="danger small" data-discard="${o.id}">Descartar esta operação</button></li>`).join('')}</ul><div class="actions"><button id="sendPending">Tentar enviar</button><button class="secondary" id="backupPending">Exportar pendências</button></div>`);
+ setHTML($('queuePanel'),`<strong>${q.length} ${q.length===1?'alteração aguardando':'alterações aguardando'} envio neste aparelho</strong><p>Os dados abaixo ainda precisam ser confirmados pelo servidor.</p>${q.some(o=>o.error)?'<p>Uma operação parou a fila. Exporte as pendências antes de descartá-la. Depois revise o treino atualizado.</p>':''}<ul>${q.filter(o=>o.error).map(o=>`<li>${esc(o.body.data.title||o.body.kind)}: ${esc(o.error)} <button class="danger small" data-discard="${o.id}">Descartar esta operação</button></li>`).join('')}</ul><div class="actions"><button id="sendPending">Tentar enviar</button><button class="secondary" id="backupPending">Exportar pendências</button></div>`);
  if(tab==='rank')renderRank();
  updateSync();
 }
+// Weekly distance of one athlete for the last eight weeks, from the results this account can see.
+function weeklyKm(v,athleteId,todayISO){
+ const start=monday();
+ return Array.from({length:8},(_,i)=>{
+  const from=addDays(start,(i-7)*7),to=addDays(from,6);
+  const s=summarizeAthlete({sessions:v.sessions,results:v.results,athleteId,viewerId:user.id,from:isoLocal(from),to:isoLocal(to),today:todayISO});
+  return {from,km:s.distance,current:i===7};
+ });
+}
+function chartHTML(weeks){
+ const max=Math.max(...weeks.map(w=>w.km),0);
+ const total=weeks.reduce((n,w)=>n+w.km,0);
+ const bars=weeks.map(w=>{const h=max>0?Math.max(4,Math.round(w.km/max*100)):4;return `<div class="${w.km>0?'has':''}${w.current?' current':''}">${w.km>0?`<em style="bottom:calc(${h}% + 3px)">${esc(fmtKm(Math.round(w.km)))}</em>`:''}<span class="b" style="height:${h}%"></span></div>`;}).join('');
+ const labels=weeks.map(w=>`<span class="${w.current?'current':''}">${w.current?'esta':w.from.getDate()+'/'+(w.from.getMonth()+1)}</span>`).join('');
+ return `<div class="chart" role="img" aria-label="${esc('Quilômetros por semana nas últimas 8 semanas: '+weeks.map(w=>fmtKm(w.km)).join(', '))}"><div class="chart-head"><strong>Km por semana</strong><small>${esc(fmtKm(total))} km em 8 semanas</small></div><div class="bars">${bars}</div><div class="bars-x">${labels}</div></div>`;
+}
+function goalHTML(m,goal,canEdit){
+ if(!goalsAvailable)return '<p class="muted-line">'+ico('offline')+'<span>Objetivo e prova indisponíveis. Atualize quando estiver conectado.</span></p>';
+ return `<div class="goal-box"><div class="goal-item">${ico('target')}<div><span class="stat-label">Objetivo</span><p class="${goal?.goal?'':'empty'}"><strong class="visually-hidden">Objetivo: </strong>${esc(goal?.goal||'não cadastrado')}</p></div></div><div class="goal-item">${ico('flag')}<div><span class="stat-label">Próxima prova</span><p class="${goal?.race_name?'':'empty'}"><strong class="visually-hidden">Próxima prova: </strong>${esc(goal?.race_name||'não cadastrada')}</p>${goal?.race_date?`<small class="hint">${esc(raceWhen(goal))}</small>`:''}</div>${goal?.race_name?countdownHTML(goal.race_date):''}</div>${canEdit?`<button type="button" class="secondary small" data-goal-user="${esc(m.user_id)}">${ico('edit')}Editar objetivo e prova</button>`:''}</div>`;
+}
 function renderRank(){
  if(!user||!group)return;
- const v=view(),now=new Date(),year=now.getFullYear();let from,to,label;
+ const v=view(),now=new Date(),year=now.getFullYear(),todayISO=isoLocal(now);let from,to,label;
  if(rankRange==='week'){const start=monday();from=isoLocal(start);to=isoLocal(addDays(start,6));label='Semana de '+weekLabel(start,addDays(start,6));}
  else if(rankRange==='month'){from=isoLocal(new Date(year,now.getMonth(),1));to=isoLocal(new Date(year,now.getMonth()+1,0));label=cap(monthLong.format(now))+' de '+year;}
  else{from=year+'-01-01';to=year+'-12-31';label='Ano de '+year;}
  for(const b of $('rankPeriod').querySelectorAll('button')){b.classList.toggle('active',b.dataset.rank===rankRange);b.setAttribute('aria-pressed',b.dataset.rank===rankRange);}
- $('rankLabel').textContent=label;
- const dateLabel=iso=>iso.slice(8,10)+'/'+iso.slice(5,7)+'/'+iso.slice(0,4);
- const rows=(isAdmin?members:members.filter(m=>m.user_id===user.id)).map(m=>({
-  m,...summarizeAthlete({sessions:v.sessions,results:v.results,athleteId:m.user_id,viewerId:user.id,from,to,today:isoLocal(now)})
- })).sort((a,b)=>a.m.display_name.localeCompare(b.m.display_name));
- setHTML($('rankList'),rows.map(({m,total,done,distance,paceKm,paceSeconds,noVisibleResult,latest})=>{
-  const own=m.user_id===user.id;
-  const history=own?'<p><strong>Histórico no período</strong></p>'+(latest.length?latest.slice(0,8).map(({session,result})=>{
-   const details=[dateLabel(session.training_date),session.title];
-   if(result.actual_km!=null)details.push(fmtKm(result.actual_km)+' km');
-   if(result.actual_km>0&&result.duration_seconds>0)details.push(paceText(result.actual_km,result.duration_seconds));
-   if(result.source==='strava')details.push('Strava');
-   if(result.source_device)details.push(result.source_device);
-   if(result.pending)details.push('envio pendente');
-   return '<p>'+esc(details.join(' · '))+'</p>';
-  }).join(''):'<p>Nenhum treino concluído com resultado disponível neste período.</p>'):'';
-  const last=latest.length?dateLabel(latest[0].session.training_date):'nenhum resultado visível';
-  const goal=goals.find(g=>g.user_id===m.user_id);
-  const goalDetails=goalsAvailable?'<p><strong>Objetivo:</strong> '+esc(goal?.goal||'não cadastrado')+'</p><p><strong>Próxima prova:</strong> '+esc(goal?.race_name||'não cadastrada')+(goal?.race_date?' · '+esc(dateLabel(goal.race_date)):'')+'</p><button type="button" class="secondary" data-goal-user="'+esc(m.user_id)+'">Editar objetivo e prova</button>':'<p>Objetivo e prova indisponíveis. Atualize quando estiver conectado.</p>';
-  return '<li class="note"><strong>'+esc(isAdmin?m.display_name:'Minha evolução')+'</strong><p>'+done+' de '+total+' treinos com conclusão visível</p><p>'+fmtKm(distance)+' km com distância registrada</p>'+
-   (own&&paceKm>0?'<p>Pace médio dos treinos com distância e tempo: '+esc(paceText(paceKm,paceSeconds))+'</p>':'')+
-   (isAdmin?'<p>Último treino concluído no período: '+esc(last)+'</p><p>'+noVisibleResult+' treino(s) até hoje sem resultado visível</p><button type="button" class="secondary" data-evo-user="'+esc(m.user_id)+'">Ver planilha</button>':'')+
-   goalDetails+history+'</li>';
- }).join(''));
+ $('rankLabel').textContent=label;$('rankLabel').hidden=!isAdmin;
+ const search=isAdmin&&members.length>6;$('studentSearchRow').hidden=!search;
+ const query=search?fold($('studentSearch').value.trim()):'';
+ // Alphabetical, own card first: this is individual follow-up, never a ranking.
+ const rows=(isAdmin?members:members.filter(m=>m.user_id===user.id)).filter(m=>!query||fold(m.display_name).includes(query)).map(m=>({
+  m,...summarizeAthlete({sessions:v.sessions,results:v.results,athleteId:m.user_id,viewerId:user.id,from,to,today:todayISO})
+ })).sort((a,b)=>(b.m.user_id===user.id)-(a.m.user_id===user.id)||a.m.display_name.localeCompare(b.m.display_name));
+ $('rankList').classList.toggle('multi',rows.length>1);
+ const html=rows.map(({m,total,done,distance,paceKm,paceSeconds,noVisibleResult,latest})=>{
+  const own=m.user_id===user.id,goal=goals.find(g=>g.user_id===m.user_id);
+  const pace=paceKm>0?paceValue(paceKm,paceSeconds):'';
+  const last=latest.length?dateBR(latest[0].session.training_date):'';
+  const head=isAdmin
+   ?`<div class="person-head"><span class="avatar" data-tone="${tone(m.user_id)}" aria-hidden="true">${esc(initials(m.display_name))}</span><div><strong>${esc(m.display_name)}${own?'<span class="me-tag">Você</span>':''}</strong><small>${last?'Último treino concluído: '+esc(last.slice(0,5)):'Nenhum resultado visível no período'}</small></div></div>`
+   :`<div class="person-head"><span class="avatar" data-tone="${tone(m.user_id)}" aria-hidden="true">${esc(initials(m.display_name))}</span><div><strong>Minha evolução</strong><small>${esc(label)}</small></div></div>`;
+  const stats=`<div class="stat-grid"><div class="stat"><span class="stat-label">Treinos</span><b>${done}<small> de ${total}</small></b><span class="stat-sub">${total===1?'treino':'treinos'} com resultado</span></div><div class="stat"><span class="stat-label">Distância</span><b>${esc(fmtKm(Math.round(distance*10)/10))} <small>km</small></b><span class="stat-sub">registrados</span></div><div class="stat"><span class="stat-label">Pace médio</span><b>${pace?`${esc(pace)} <small>/km</small>`:'—'}</b><span class="stat-sub">${pace?'com tempo e distância':'sem tempo registrado'}</span></div></div>`;
+  const progress=total?`<div class="evo-bar"><div class="evo-bar-legend"><span>Treinos com resultado</span><span>${Math.round(done/total*100)}%</span></div><div class="progress" aria-hidden="true"><div style="width:${Math.round(done/total*100)}%"></div></div></div>`:'';
+  const visibility=isAdmin?`<p class="muted-line">${ico('info')}<span>${noVisibleResult?`${noVisibleResult} ${noVisibleResult===1?'treino':'treinos'} até hoje sem resultado visível`:'Nenhum treino até hoje sem resultado visível'}</span></p>`:'';
+  const chart=own?chartHTML(weeklyKm(v,m.user_id,todayISO)):'';
+  const history=own?`<div class="history"><h3>Histórico no período</h3>${latest.length?'<div class="history-list" role="list">'+latest.slice(0,8).map(({session,result})=>{
+   const d=noon(session.training_date),bits=[];
+   if(result.duration_seconds>0)bits.push(shortDuration(result.duration_seconds));
+   if(result.actual_km>0&&result.duration_seconds>0)bits.push(paceText(result.actual_km,result.duration_seconds));
+   if(result.source==='strava')bits.push('Strava');
+   if(result.source_device)bits.push(result.source_device);
+   if(result.pending)bits.push('envio pendente');
+   return `<div class="h-row" role="listitem"><span class="h-date"><b>${d.getDate()}</b><small>${esc(monthShort.format(d).replace('.',''))}</small></span><span class="h-main"><strong>${esc(session.title)}</strong><small>${esc(bits.join(' · ')||'Concluído')}</small></span><span class="h-km">${result.actual_km!=null?`${esc(fmtKm(result.actual_km))} <small>km</small>`:''}</span></div>`;
+  }).join('')+'</div>':'<p class="empty">Nenhum treino concluído com resultado disponível neste período.</p>'}</div>`:'';
+  const actions=isAdmin?`<div class="card-actions"><button type="button" data-evo-user="${esc(m.user_id)}">${ico('calendar')}${own?'Minha planilha':'Ver planilha'}</button></div>`:'';
+  return `<li class="${own?'me':''}">${head}${stats}${progress}${visibility}${chart}${goalHTML(m,goal,isAdmin||own)}${actions}${history}</li>`;
+ }).join('');
+ setHTML($('rankList'),html||'<li class="empty-state">Nenhum aluno encontrado com esse nome.</li>');
  $('evolutionHint').textContent=isAdmin?'Treinos sem resultado visível não são necessariamente treinos perdidos. Resultados do Strava de outros alunos não entram neste resumo.':'O histórico mostra até oito treinos concluídos no período. O pace médio usa apenas os registros com tempo e distância.';
 }
 function setTab(name){
@@ -237,11 +330,11 @@ async function refresh(send=true){
   const goalResult=await client.from('training_athlete_goals').select('*').eq('group_id',gid);
   if(!current())return;
   goalsAvailable=!goalResult.error;goals=goalResult.error?[]:goalResult.data;
-  members=ms;base={sessions,results};write(snapshotKey(uid),{group:gid,members,base,savedAt:new Date().toISOString()});
+  members=ms;base={sessions,results};hasData=true;write(snapshotKey(uid),{group:gid,members,base,savedAt:new Date().toISOString()});
   render();const pending=queue(uid);
   message(pending.length?`${pending.length} operação(ões) aguardando envio ou revisão.`:'Agenda atualizada. Todas as alterações foram confirmadas.',pending.some(o=>o.error),!pending.length);
  }).finally(()=>{
-  refreshPromise=null;syncing=false;updateSync();
+  refreshPromise=null;syncing=false;if(!hasData&&user?.id===uid){hasData=true;render();}updateSync();
   if(refreshAgain){refreshAgain=false;if(user?.id===uid&&navigator.onLine)void guarded(()=>refresh(true));}
  });
  return refreshPromise;
@@ -251,13 +344,13 @@ async function handleSession(session){
  const uid=session?.user?.id;
  if(uid===user?.id&&group)return;
  $('adminPanel').hidden=true;$('adminStudents').replaceChildren();
- generation++;goals=[];goalsAvailable=false;goalUser=null;stravaUI?.reset();applyRole(false);const previousRefresh=refreshPromise;user=session?.user||null;group=null;members=[];base={sessions:[],results:[]};viewing=null;scrollToToday=true;setTab('week');
+ generation++;goals=[];goalsAvailable=false;goalUser=null;stravaUI?.reset();applyRole(false);const previousRefresh=refreshPromise;user=session?.user||null;group=null;members=[];base={sessions:[],results:[]};viewing=null;scrollToToday=true;hasData=false;expanded.clear();setTab('week');
  setHTML($('days'),'');setHTML($('queuePanel'),'');updateSync();$('email').value='';$('password').value='';
- if(!user){showPanel('auth');message('Entre para acessar a agenda compartilhada.');return;}
+ if(!user){showPanel('auth');message('Entre para acessar a agenda compartilhada.',false,true);return;}
  const gen=generation;
  if(!navigator.onLine){
   const saved=read(snapshotKey(uid),null);
-  if(saved){group=saved.group;members=saved.members;base=saved.base;showPanel('app');render();message('Sem internet — última cópia neste aparelho. O acesso será revalidado ao conectar.');return;}
+  if(saved){group=saved.group;members=saved.members;base=saved.base;hasData=true;showPanel('app');render();message('Sem internet — última cópia neste aparelho. O acesso será revalidado ao conectar.');return;}
   showPanel('access');message('Conecte-se à internet para verificar seu acesso.',true);return;
  }
  message('Verificando seu acesso ao grupo…');
@@ -270,8 +363,11 @@ async function handleSession(session){
 function applyRole(admin){
  isAdmin=admin;
  $('rankTabLabel').textContent=admin?'Alunos':'Evolução';
+ $('rankTabIcon').setAttribute('href',admin?'#i-users':'#i-chart');
+ $('rankEyebrow').textContent=admin?'Acompanhamento individual':'Seu progresso';
+ $('rankTitle').textContent=admin?'Alunos':'Evolução';
+ $('accountRole').hidden=!admin;
  $('backupNote').hidden=!admin;
-
 }
 async function loadAdminPanel(gen){
  const panel=$('adminPanel');panel.hidden=true;$('adminStudents').replaceChildren();applyRole(false);
@@ -281,19 +377,12 @@ async function loadAdminPanel(gen){
   const admin=await service.isAdmin();if(gen!==generation)return;
   applyRole(admin);if(!admin)return;
   const students=await service.students();if(gen!==generation)return;
-  const container=$('adminStudents');
-  for(const student of students){
-   const row=document.createElement('div');row.className='actions';
-   const label=document.createElement('span');label.textContent=student.display_name+(student.status==='pendente'?' — aguardando cadastro':'');
-   row.append(label);
-   if(student.user_id&&members.some(m=>m.user_id===student.user_id)){
-    const button=document.createElement('button');button.type='button';button.className='secondary';
-    button.textContent='Ver planilha';
-    button.addEventListener('click',()=>{viewing=student.user_id;setTab('week');render();});
-    row.append(button);
-   }
-   container.append(row);
-  }
+  // Pending invitations first: those are the ones that still need someone to act.
+  const sorted=[...students].sort((a,b)=>(b.status==='pendente')-(a.status==='pendente')||String(a.display_name).localeCompare(String(b.display_name)));
+  $('adminStudents').innerHTML=sorted.length?'<p class="stat-label">Acessos autorizados</p>'+sorted.map(student=>{
+   const pending=student.status==='pendente';
+   return `<div class="access-row"><span class="name">${esc(student.display_name)}</span><span class="status-pill${pending?' pending':''}">${pending?'<span class="visually-hidden"> — </span>aguardando cadastro':'com acesso'}</span></div>`;
+  }).join(''):'';
   panel.hidden=false;
  }catch(error){if(gen===generation)message('Não foi possível carregar a administração: '+errorText(error),true);}
 }
@@ -365,19 +454,21 @@ $('returnOwn').onclick=()=>{viewing=user.id;render();};
 $('filters').onclick=e=>{const b=e.target.closest('[data-filter]');if(b){viewing=b.dataset.filter;render();}};
 setupPace();
 $('tabs').onclick=e=>{const b=e.target.closest('[data-tab]');if(b)setTab(b.dataset.tab);};
+function openGoal(id){
+ if(!goalsAvailable||!members.some(m=>m.user_id===id)||(!isAdmin&&id!==user.id))return;
+ const current=goals.find(g=>g.user_id===id);
+ goalUser=id;goalVersion=current?.version||0;
+ $('goalDialogTitle').textContent=id===user.id?'Meu objetivo e próxima prova':'Objetivo e prova — '+members.find(m=>m.user_id===id).display_name;
+ $('goalInput').value=current?.goal||'';$('raceInput').value=current?.race_name||'';$('raceDateInput').value=current?.race_date||'';
+ $('goalError').textContent='';$('goalDialog').showModal();
+}
 $('rankList').onclick=e=>{
  const edit=e.target.closest('[data-goal-user]');
- if(edit){
-  const id=edit.dataset.goalUser;
-  if(!goalsAvailable||!members.some(m=>m.user_id===id)||(!isAdmin&&id!==user.id))return;
-  const current=goals.find(g=>g.user_id===id);
-  goalUser=id;goalVersion=current?.version||0;
-  $('goalDialogTitle').textContent=id===user.id?'Meu objetivo e próxima prova':'Objetivo e prova — '+members.find(m=>m.user_id===id).display_name;
-  $('goalInput').value=current?.goal||'';$('raceInput').value=current?.race_name||'';$('raceDateInput').value=current?.race_date||'';
-  $('goalError').textContent='';$('goalDialog').showModal();return;
- }
+ if(edit){openGoal(edit.dataset.goalUser);return;}
  const b=e.target.closest('[data-evo-user]');if(isAdmin&&b&&members.some(m=>m.user_id===b.dataset.evoUser)){viewing=b.dataset.evoUser;setTab('week');render();}
 };
+$('raceBanner').onclick=e=>{const b=e.target.closest('[data-goal-user]');if(b)openGoal(b.dataset.goalUser);};
+$('studentSearch').oninput=()=>renderRank();
 $('goalForm').onsubmit=async e=>{
  e.preventDefault();
  const button=e.submitter,uid=user?.id,gid=group,gen=generation,target=goalUser;
@@ -394,7 +485,7 @@ $('goalForm').onsubmit=async e=>{
    throw result.error;
   }
   goals=goals.filter(g=>g.user_id!==target);goals.push({group_id:gid,user_id:target,goal,race_name:race,race_date:date,version:result.data});
-  $('goalDialog').close();renderRank();message('Objetivo e prova salvos.');
+  $('goalDialog').close();render();renderRank();message('Objetivo e prova salvos.');
   if(refreshPromise)refreshAgain=true;else void guarded(()=>refresh(false));
  }catch(error){if(gen===generation)$('goalError').textContent=errorText(error);}
  finally{if(button)button.disabled=false;}
@@ -403,7 +494,7 @@ $('rankPeriod').onclick=e=>{const b=e.target.closest('[data-rank]');if(b){rankRa
 // A day with workouts scrolls into view; an empty day starts a new workout on that date.
 $('strip').onclick=e=>{const b=e.target.closest('[data-day]');if(!b)return;const el=document.getElementById('day-'+b.dataset.day);if(el)el.scrollIntoView({block:'start',behavior:'smooth'});else openSession(null,b.dataset.day);};
 document.addEventListener('click',e=>{for(const menu of document.querySelectorAll('.menu[open]'))if(!menu.contains(e.target)||e.target.closest('.menu button'))menu.open=false;});
-$('days').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.edit)openSession(b.dataset.edit);if(b.dataset.result)openResult(b.dataset.result);if(b.dataset.delete)void guarded(async()=>{const s=view().sessions.find(s=>s.id===b.dataset.delete);if(s&&confirm('Excluir este treino da agenda de todos? Os resultados também deixarão de aparecer na agenda.'))await enqueueMany([{kind:'delete',version:s.version,data:{id:s.id}}]);});};
+$('days').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.newDay){openSession(null,b.dataset.newDay);return;}if(b.dataset.expand){const id=b.dataset.expand;if(expanded.has(id))expanded.delete(id);else expanded.add(id);render();return;}if(b.dataset.edit)openSession(b.dataset.edit);if(b.dataset.result)openResult(b.dataset.result);if(b.dataset.delete)void guarded(async()=>{const s=view().sessions.find(s=>s.id===b.dataset.delete);if(s&&confirm('Excluir este treino da agenda de todos? Os resultados também deixarão de aparecer na agenda.'))await enqueueMany([{kind:'delete',version:s.version,data:{id:s.id}}]);});};
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>$(b.dataset.close).close());
 $('sessionForm').onsubmit=e=>{e.preventDefault();void guarded(async()=>{const id=$('sessionId').value||crypto.randomUUID();const data={id,group_id:group,training_date:$('trainingDate').value,period:$('periodInput').value,title:$('titleInput').value.trim(),description:$('descriptionInput').value.trim(),planned_km:numberOrNull($('plannedInput').value),state:$('stateInput').value,target_user_ids:Array.from($('targets').querySelectorAll('input:checked'),x=>x.value)};if(!data.target_user_ids.length)throw Error("Selecione pelo menos uma pessoa para o treino.");if(!data.title)throw Error('Informe o nome do treino.');await enqueueMany([{kind:formVersion?'update':'create',version:formVersion,data}]);$('sessionDialog').close();},e.submitter);};
 $('actualInput').oninput=$('durationInput').oninput=previewPace;
@@ -418,7 +509,7 @@ window.addEventListener('storage',e=>{if(user&&e.key===queueKey(user.id)){render
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')void guarded(async()=>{await refresh(true);await stravaUI?.refreshAuto();});});setInterval(()=>{if(!document.hidden&&navigator.onLine)void guarded(async()=>{await refresh(true);await stravaUI?.refreshAuto();});},20000);
 
 // Keep shell versions coherent: an installed worker activates only after a user action.
-if('serviceWorker' in navigator){const controlledAtLoad=Boolean(navigator.serviceWorker.controller);navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(reg=>{const offer=()=>{if(reg.waiting&&navigator.serviceWorker.controller){$('updateApp').hidden=false;$('updateApp').onclick=()=>{if(user&&queue(user.id).length&&!confirm('Atualizar agora? Suas pendências serão preservadas.'))return;reg.waiting.postMessage({type:'ACTIVATE'});};}};offer();reg.addEventListener('updatefound',()=>reg.installing?.addEventListener('statechange',offer));navigator.serviceWorker.addEventListener('controllerchange',()=>{if(controlledAtLoad&&authMode!=='password')location.reload();});}).catch(()=>{$('pwaMessage').textContent='Não foi possível preparar o uso offline. A agenda continua disponível com internet.';});}
+if('serviceWorker' in navigator&&!demo){const controlledAtLoad=Boolean(navigator.serviceWorker.controller);navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(reg=>{const offer=()=>{if(reg.waiting&&navigator.serviceWorker.controller){$('updateApp').hidden=false;$('updateApp').onclick=()=>{if(user&&queue(user.id).length&&!confirm('Atualizar agora? Suas pendências serão preservadas.'))return;reg.waiting.postMessage({type:'ACTIVATE'});};}};offer();reg.addEventListener('updatefound',()=>reg.installing?.addEventListener('statechange',offer));navigator.serviceWorker.addEventListener('controllerchange',()=>{if(controlledAtLoad&&authMode!=='password')location.reload();});}).catch(()=>{$('pwaMessage').textContent='Não foi possível preparar o uso offline. A agenda continua disponível com internet.';});}
 let installPrompt=null;window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e;$('installBtn').hidden=false;});$('installBtn').onclick=async()=>{if(installPrompt){await installPrompt.prompt();installPrompt=null;$('installBtn').hidden=true;}};
 
 try{

@@ -22,9 +22,12 @@ try{
  if(state.invitation){await wait(()=>$('authTitle').textContent==='Definir nova senha');assert($('appPanel').hidden,'invite waits for password');$('password').value='test-only-new-password';submit('authForm');await wait(()=>!$('appPanel').hidden);assert(state.passwordSet,'invitation password saved');await wait(()=>document.querySelectorAll('[data-filter]').length===3);$('logout').click();await wait(()=>!$('authPanel').hidden);}
  await wait(()=>$('statusMessage').textContent.includes('Entre para'));
  await login('a@example.invalid');await wait(statusSynced);
+ // The status pill draws its dot in CSS, without text glyphs that could be mis-encoded.
+ assert(!/â/.test(getComputedStyle($('syncState'),'::before').content)&&$('syncState').textContent==='Em dia','sync pill readable');
  $('new').click();assert($('sessionDialog').open,'new dialog');$('titleInput').value='<img src=x onerror=alert(1)>';$('trainingDate').value=new Date().toISOString().slice(0,10);$('plannedInput').value='10';for(const target of $('targets').querySelectorAll('input'))target.checked=true;submit('sessionForm');
  await wait(()=>state.sessions.length===1);await wait(statusSynced);
  assert(!document.querySelector('#days img'),'XSS title escaped');
+ assert(!document.body.textContent.includes('Atrasado'),'a workout without a result is never called late');
  document.querySelector('[data-result]').click();$('actualInput').value='10';$('durationInput').value='00:40:00';submit('resultForm');await wait(()=>state.results.length===1);await wait(statusSynced);
  assert(state.results[0].user_id==='a','result identity A');
  // Private Strava panel and explicit result link use the current athlete and version.
@@ -41,7 +44,7 @@ try{
  assert(!$('stravaShare').checked,'sharing starts off');$('stravaShare').click();await wait(()=>$('stravaConfirm').open);$('stravaConfirmYes').click();await wait(()=>Boolean(state.members[0].strava_shared_at));await wait(()=>$('stravaShare').checked&&!$('stravaShare').disabled);
  document.querySelector('[data-tab="week"]').click();
  $('logout').click();await wait(()=>!$('authPanel').hidden);await login('b@example.invalid');await wait(statusSynced);
- await wait(()=>$('stravaConnection').textContent.includes('Nenhuma conta'));assert(!$('stravaActivities').textContent.includes('Corrida privada A'),'B cannot see A private panel after account change');assert(!$('stravaConnect').disabled,'B can connect own Strava');assert(document.querySelectorAll('.entry').length===1,'B sees shared session');assert(state.results.length===1,'B not automatically complete');assert(document.querySelector('[data-result]').textContent==='Concluir treino','B owns independent action');
+ await wait(()=>$('stravaConnection').textContent.includes('Nenhuma conta'));assert(!$('stravaActivities').textContent.includes('Corrida privada A'),'B cannot see A private panel after account change');assert(!$('stravaConnect').disabled,'B can connect own Strava');assert(document.querySelectorAll('.entry').length===1,'B sees shared session');assert(state.results.length===1,'B not automatically complete');assert(document.querySelector('[data-result]').textContent==='Registrar resultado','B owns independent action');
  document.querySelector('[data-filter="a"]').click();assert($('days').textContent.includes('16 km'),'B sees the Strava result A chose to share');assert($('days').textContent.includes('Garmin Forerunner 255'),'shared result credits the recording device');assert(!document.querySelector('[data-result]'),'B cannot complete for A');document.querySelector('[data-filter="b"]').click();
  document.querySelector('[data-edit]').click();$('titleInput').value='B updated';submit('sessionForm');await wait(()=>state.sessions[0].title==='B updated');await wait(statusSynced);
  $('logout').click();await wait(()=>!$('authPanel').hidden);await login('c@example.invalid');await wait(statusSynced);assert($('days').textContent.includes('B updated'),'C sees edit');assert(state.results.length===1,'C independent');
@@ -67,7 +70,7 @@ try{
  const view=name=>document.querySelector(`[data-pace-view="${name}"]`).click();
  const fits=where=>assert(document.documentElement.scrollWidth<=innerWidth+1,'no horizontal overflow in '+where);
  type('paceInput','132');assert($('paceInput').value==='1:32','digits 132 become 1:32 by themselves');let text=$('paceResult').textContent;
- assert(['3:50','6:10','15,65','19:10','38:20','1:32.0'].every(x=>text.includes(x)),'lap 1:32 gives pace, mile pace, speed and race times: '+text.slice(0,200));fits('Ritmo');
+ assert(['3:50','6:10','15,65','19:10','38:20','1:32.0'].every(x=>text.includes(x)),'lap 1:32 gives pace, mile pace, speed and race times: '+text.slice(0,200));fits('Ritmo');assert(getComputedStyle($('paceResult').querySelector('.pace-grid')).display==='grid'&&getComputedStyle($('paceResult').querySelector('.table-wrap')).overflowX==='auto','pace results are laid out');
  type('paceInput','1:92');assert($('paceError').textContent.includes('segundos')&&$('paceResult').textContent==='','invalid time is explained and clears the result');
  pick('paceMode','kmh');type('paceInput','18');assert($('paceResult').textContent.includes('3:20'),'18 km/h is 3:20/km');
  view('laps');assert(!$('paceView-laps').hidden&&$('paceView-calc').hidden,'laps view shown');type('lapsInput','1');pick('lapsUnit','mile');

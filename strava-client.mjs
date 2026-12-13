@@ -66,7 +66,7 @@ export function setupStrava({client,getUser,getSnapshot,refresh,oauthReturn=null
  function render(){
   $('stravaConnect').hidden=Boolean(connection);$('stravaConnect').disabled=busy||!configured;
   $('stravaSync').hidden=$('stravaDisconnect').hidden=!connection;$('stravaSync').disabled=$('stravaDisconnect').disabled=busy;
-  $('stravaConnection').textContent=connection?`Conectado: ${connection.athlete_name}${connection.last_synced_at?' · Última sincronização: '+new Date(connection.last_synced_at).toLocaleString('pt-BR'):''}`:configured?'Nenhuma conta Strava conectada.':'O responsável ainda precisa finalizar a configuração do Strava.';
+  $('stravaConnection').innerHTML=connection?`<strong>Conectado como ${esc(connection.athlete_name)}</strong>${connection.last_synced_at?`<small>Última sincronização: ${esc(new Date(connection.last_synced_at).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'}))}</small>`:''}`:esc(configured?'Nenhuma conta Strava conectada.':'O responsável ainda precisa finalizar a configuração do Strava.');
   $('stravaShareRow').hidden=!connection;$('stravaShare').checked=getSharing();$('stravaShare').disabled=busy;
   $('stravaAuto').hidden=!canEnable||Boolean(automatic?.enabled);$('stravaAuto').disabled=busy;
   $('stravaAutomatic').textContent=automatic?.enabled?'Sincronização automática ativa. Novas corridas e alterações chegam pelo Strava, mesmo com o app fechado. O vínculo a um treino continua por sua confirmação.':configured?'A sincronização automática ainda precisa ser ativada pelo responsável.':'';
@@ -107,7 +107,7 @@ export function setupStrava({client,getUser,getSnapshot,refresh,oauthReturn=null
  // Sharing needs the athlete's own express consent; withdrawing it takes effect at once.
  $('stravaShare').onchange=()=>guarded(async()=>{
   const share=$('stravaShare').checked;
-  if(share&&!await confirmAction('Compartilhar com o grupo','Os outros atletas do grupo passarão a ver distância, tempo e pace dos treinos que você vincular do Strava, na sua planilha e no ranking. A lista de atividades continua privada. Você pode desligar quando quiser.'))return;
+  if(share&&!await confirmAction('Compartilhar com o grupo','Os outros atletas do grupo passarão a ver distância, tempo e pace dos treinos que você vincular do Strava, na sua planilha. A lista de atividades continua privada. Você pode desligar quando quiser.'))return;
   await setSharing(share);note(share?'Seus treinos do Strava agora aparecem para o grupo.':'Seus treinos do Strava voltaram a ficar privados.');
  });
  $('stravaSync').onclick=()=>guarded(async()=>{note('Sincronizando suas corridas dos últimos 7 dias…');const result=await invoke('sync');await load();note(`${result.imported} atividade(s) verificada(s). Atividades repetidas são atualizadas, sem duplicação.`);});
