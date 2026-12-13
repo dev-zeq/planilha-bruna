@@ -21,10 +21,10 @@
   <div class="brand"><img src="./icon.svg" alt="" width="36" height="36"><h1>Treinos</h1></div>
   <span id="syncState" class="sync" hidden></span>
 </header>
-<div id="statusMessage" class="status" role="status" aria-live="polite">Carregando aplicativo…</div>
+<div id="statusMessage" class="status" role="status" aria-live="polite">Carregando aplicativo.</div>
 
 <div class="wrap">
-<button class="secondary full" id="updateApp" hidden>Nova versão disponível — atualizar</button>
+<button class="secondary full" id="updateApp" hidden>Nova vers�o dispon�vel - atualizar</button>
 
 <section id="authPanel" class="auth">
   <h2 id="authTitle">Sua agenda de treinos</h2>
@@ -43,8 +43,8 @@
 </section>
 
 <section id="accessPanel" class="auth" hidden>
-  <h2>Aguardando autorização</h2>
-  <p>Seu e-mail precisa estar confirmado e autorizado para este grupo. O cadastro sozinho não libera acesso.</p>
+  <h2>Aguardando autoriza��o</h2>
+  <p>Seu e-mail precisa estar confirmado e autorizado para este grupo. O cadastro sozinho n�o libera acesso.</p>
   <div class="actions">
     <button id="checkAccess">Verificar acesso</button>
     <button class="secondary" id="accessLogout">Sair</button>
@@ -52,7 +52,7 @@
 </section>
 
 <section id="appPanel" hidden>
-  <nav class="tabs" id="tabs" aria-label="Seções do aplicativo">
+  <nav class="tabs" id="tabs" aria-label="Se��es do aplicativo">
     <button data-tab="week" class="active" aria-current="page">
       <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/></svg>Semana
     </button>
@@ -73,10 +73,10 @@
   <section id="tabWeek">
     <div class="people" id="filters" aria-label="Ver a planilha de"></div>
     <div class="weekbar">
-      <button class="icon secondary" id="prev" aria-label="Semana anterior">‹</button>
+      <button class="icon secondary" id="prev" aria-label="Semana anterior"><</button>
       <strong id="period"></strong>
       <button class="secondary small" id="today" hidden>Hoje</button>
-      <button class="icon secondary" id="next" aria-label="Próxima semana">›</button>
+      <button class="icon secondary" id="next" aria-label="Pr�xima semana">></button>
     </div>
     <div class="strip" id="strip"></div>
     <div class="summary">
@@ -92,14 +92,14 @@
   </section>
 
   <section id="tabRank" hidden>
-    <div class="segmented" id="rankPeriod" aria-label="Período do ranking">
+    <div class="segmented" id="rankPeriod" aria-label="Per�odo do ranking">
       <button data-rank="week">Semana</button>
-      <button data-rank="month">Mês</button>
+      <button data-rank="month">M�s</button>
       <button data-rank="year">Ano</button>
     </div>
     <h2 class="section-title" id="rankLabel"></h2>
     <ol id="rankList" class="rank"></ol>
-    <p class="hint">Soma da distância dos treinos concluídos no período. Treinos vindos do Strava só contam para os outros atletas quando quem correu ativa o compartilhamento na aba Strava.</p>
+    <p class="hint">Soma da dist�ncia dos treinos conclu�dos no per�odo. Treinos vindos do Strava s� contam para os outros atletas quando quem correu ativa o compartilhamento na aba Strava.</p>
   </section>
 
   <section id="tabPace" hidden>
@@ -111,7 +111,7 @@
     </div>
 
     <div id="paceView-calc">
-      <p class="hint">Digite um dado e veja o resto: pace por km e por milha, velocidade, volta de 400 m e o tempo em cada distância. Nos tempos, digite só os números: os dois pontos entram sozinhos (132 vira 1:32, 3820 vira 38:20). Use vírgula para os décimos (1:32,5).</p>
+      <p class="hint">Digite um dado e veja o resto: pace por km e por milha, velocidade, volta de 400 m e o tempo em cada dist�ncia. Nos tempos, digite s� os n�meros: os dois pontos entram sozinhos (132 vira 1:32, 3820 vira 38:20). Use v�rgula para os d�cimos (1:32,5).</p>
       <label>Eu tenho
         <select id="paceMode">
           <option value="lap">Tempo da volta de 400 m</option>
@@ -128,24 +128,24 @@
     </div>
 
     <div id="paceView-laps" hidden>
-      <p class="hint">Quantas voltas de 400 m tem uma distância.</p>
+      <p class="hint">Quantas voltas de 400 m tem uma dist�ncia.</p>
       <div class="pace-row">
-        <label>Distância<input id="lapsInput" inputmode="decimal" autocomplete="off" placeholder="5"></label>
+        <label>Dist�ncia<input id="lapsInput" inputmode="decimal" autocomplete="off" placeholder="5"></label>
         <label>Unidade
           <select id="lapsUnit"><option value="km">km</option><option value="mile">milhas</option><option value="m">metros</option></select>
         </label>
       </div>
       <p id="lapsError" class="hint pace-error" role="alert"></p>
       <div id="lapsResult" aria-live="polite"></div>
-      <h3 class="section-title">Distâncias comuns</h3>
+      <h3 class="section-title">Dist�ncias comuns</h3>
       <div id="lapsTable"></div>
     </div>
 
     <div id="paceView-table" hidden>
-      <p class="hint">Todos os paces de uma faixa. Toque num pace para levar à calculadora.</p>
+      <p class="hint">Todos os paces de uma faixa. Toque num pace para levar � calculadora.</p>
       <div class="pace-row pace-row-3">
         <label>De (min/km)<input id="tblFrom" inputmode="decimal" autocomplete="off" value="3:30"></label>
-        <label>Até (min/km)<input id="tblTo" inputmode="decimal" autocomplete="off" value="6:30"></label>
+        <label>At� (min/km)<input id="tblTo" inputmode="decimal" autocomplete="off" value="6:30"></label>
         <label>Passo
           <select id="tblStep"><option value="5" selected>5 s</option><option value="10">10 s</option><option value="15">15 s</option><option value="1">1 s</option></select>
         </label>
@@ -157,7 +157,7 @@
     <div id="paceView-splits" hidden>
       <p class="hint">Parciais de uma prova em ritmo constante, por exemplo 10 km em 38:20.</p>
       <div class="pace-row">
-        <label>Distância<input id="spDist" inputmode="decimal" autocomplete="off" placeholder="10"></label>
+        <label>Dist�ncia<input id="spDist" inputmode="decimal" autocomplete="off" placeholder="10"></label>
         <label>Unidade
           <select id="spUnit"><option value="km">km</option><option value="mile">milhas</option><option value="m">metros</option></select>
         </label>
@@ -175,26 +175,26 @@
 
   <section id="tabStrava" hidden>
     <div id="stravaSuggestion" class="strava-suggestion" hidden aria-live="polite">
-      <div class="strava-suggestion-heading"><span aria-hidden="true">↻</span><strong id="stravaSuggestionStatus">Sincronização automática</strong></div>
+      <div class="strava-suggestion-heading"><span aria-hidden="true">?</span><strong id="stravaSuggestionStatus">Sincroniza��o autom�tica</strong></div>
       <p id="stravaSuggestionDetail">Conecte sua conta para encontrar atividades.</p>
       <button id="stravaSuggestionReview" type="button" hidden>Revisar atividades sugeridas</button>
       <button id="stravaSuggestionCreate" type="button" hidden>Criar treino a partir da corrida</button>
     </div>
     <div class="note" id="stravaPanel">
       <h2 class="section-title">Meu Strava</h2>
-      <p class="hint">Conecte a sua conta para importar corridas dos últimos 7 dias. Atividades mais antigas que não foram vinculadas a um treino são apagadas automaticamente. As atividades ficam visíveis somente nesta conta; os treinos que você vincular só aparecem para o grupo se você ativar o compartilhamento abaixo.</p>
+      <p class="hint">Conecte a sua conta para importar corridas dos �ltimos 7 dias. Atividades mais antigas que n�o foram vinculadas a um treino s�o apagadas automaticamente. As atividades ficam vis�veis somente nesta conta; os treinos que voc� vincular s� aparecem para o grupo se voc� ativar o compartilhamento abaixo.</p>
       <p id="stravaAutomatic" class="hint"></p>
       <p id="stravaConnection"></p>
       <p id="stravaMessage" role="status" aria-live="polite"></p>
       <div class="actions">
-        <button id="stravaAuto" class="secondary" hidden>Ativar sincronização automática</button>
+        <button id="stravaAuto" class="secondary" hidden>Ativar sincroniza��o autom�tica</button>
         <button id="stravaConnect" disabled>Conectar com Strava</button>
         <button id="stravaSync" hidden>Sincronizar atividades</button>
         <button id="stravaDisconnect" class="secondary" hidden>Desconectar</button>
       </div>
       <label class="share" id="stravaShareRow" hidden>
         <input type="checkbox" id="stravaShare">
-        <span><strong>Mostrar meus treinos do Strava para o grupo</strong><small>Distância, tempo e pace dos treinos que você vincular aparecem na sua planilha e no ranking para os outros atletas. Você pode desligar quando quiser.</small></span>
+        <span><strong>Mostrar meus treinos do Strava para o grupo</strong><small>Dist�ncia, tempo e pace dos treinos que voc� vincular aparecem na sua planilha e no ranking para os outros atletas. Voc� pode desligar quando quiser.</small></span>
       </label>
       <p id="stravaSelected" class="hint"></p>
       <button id="stravaGroup" class="secondary full" disabled>Vincular atividades selecionadas</button>
@@ -203,9 +203,15 @@
   </section>
 
   <section id="tabAccount" hidden>
+    <div class="note" id="adminPanel" hidden>
+      <h2 class="section-title">Administra��o de alunos</h2>
+      <p class="hint">Selecione uma pessoa para ver e organizar os treinos.</p>
+      <div id="adminStudents"></div>
+      <p class="hint">O cadastro de alunos ser� liberado ap�s a configura��o da privacidade individual.</p>
+    </div>
     <div class="note">
       <h2 class="section-title" id="accountName"></h2>
-      <p class="hint">Use “Sair” ao usar um aparelho compartilhado.</p>
+      <p class="hint">Use "Sair" ao usar um aparelho compartilhado.</p>
       <div class="actions">
         <button class="secondary" id="refresh">Atualizar agenda</button>
         <button class="secondary" id="logout">Sair</button>
@@ -216,7 +222,7 @@
       <p>Seus treinos antigos continuam guardados neste navegador. Exporte um backup antes de importar para a agenda compartilhada.</p>
       <div class="actions wrap-actions">
         <button class="secondary" id="exportLegacy">Exportar dados antigos</button>
-        <button class="secondary" id="exportCloud" hidden>Exportar agenda e pendências</button>
+        <button class="secondary" id="exportCloud" hidden>Exportar agenda e pend�ncias</button>
         <button class="secondary" id="migrate" hidden>Migrar dados deste aparelho</button>
         <button class="secondary" id="importBtn" hidden>Importar backup antigo</button>
         <input hidden type="file" id="importFile" accept="application/json,.json">
@@ -224,10 +230,10 @@
     </div>
     <div id="installHelp" class="note install-note">
       <h3>Instalar no celular</h3>
-      <p>iPhone: no Safari, Compartilhar → Adicionar à Tela de Início. Android: no Chrome, menu ⋮ → Instalar app.</p>
+      <p>iPhone: no Safari, Compartilhar  Adicionar � Tela de In�cio. Android: no Chrome, menu ?  Instalar app.</p>
       <button id="installBtn" hidden>Instalar aplicativo</button>
     </div>
-    <footer>Agenda sincronizada com Supabase. Sem internet, as alterações ficam pendentes neste aparelho até o envio. Versão 2.9.0.</footer>
+    <footer>Agenda sincronizada com Supabase. Sem internet, as altera��es ficam pendentes neste aparelho at� o envio. Vers�o 2.9.0.</footer>
   </section>
 </section>
 
@@ -239,21 +245,21 @@
     <h2 id="sessionTitle">Novo treino</h2>
     <input id="sessionId" type="hidden">
     <label>Dia<input id="trainingDate" type="date" required></label>
-    <label>Período
-      <select id="periodInput"><option>Manhã</option><option>Tarde</option><option>Noite</option><option>Não definido</option></select>
+    <label>Per�odo
+      <select id="periodInput"><option>Manh�</option><option>Tarde</option><option>Noite</option><option>N�o definido</option></select>
     </label>
     <label>Treino<input id="titleInput" required maxlength="160"></label>
-    <label>Descrição e orientação<textarea id="descriptionInput" maxlength="20000"></textarea></label>
-    <label>Distância planejada (km)<input id="plannedInput" type="number" min="0" max="1000" step="0.01" inputmode="decimal"></label>
+    <label>Descri��o e orienta��o<textarea id="descriptionInput" maxlength="20000"></textarea></label>
+    <label>Dist�ncia planejada (km)<input id="plannedInput" type="number" min="0" max="1000" step="0.01" inputmode="decimal"></label>
     <label>Planejamento
       <select id="stateInput"><option value="planned">Planejado</option><option value="open">A definir</option></select>
     </label>
     <fieldset>
       <legend>Atletas</legend>
-      <p class="hint">Sem seleção: todos os integrantes, incluindo futuros atletas.</p>
+      <p class="hint">Sem sele��o: todos os integrantes, incluindo futuros atletas.</p>
       <div id="targets" class="targets"></div>
     </fieldset>
-    <p class="hint">Os resultados são registrados separadamente por cada atleta.</p>
+    <p class="hint">Os resultados s�o registrados separadamente por cada atleta.</p>
     <div class="buttons">
       <button class="secondary" type="button" data-close="sessionDialog">Cancelar</button>
       <button type="submit">Salvar treino</button>
@@ -265,7 +271,7 @@
   <form id="planForm">
     <h2>Colar plano</h2>
     <div id="planStep1">
-      <p class="hint">Cole o plano no formato combinado (lista JSON). Nada é salvo antes de você revisar e confirmar.</p>
+      <p class="hint">Cole o plano no formato combinado (lista JSON). Nada � salvo antes de voc� revisar e confirmar.</p>
       <label>Plano<textarea id="planText" rows="8" spellcheck="false" placeholder='[{"data":"2026-11-13","titulo":"Rodagem leve 8-10 km","descricao":"Ritmo solto.","km":8}]'></textarea></label>
       <p id="planError" class="hint" role="alert"></p>
       <div class="buttons">
@@ -294,13 +300,13 @@
     <h2>Meu resultado</h2>
     <p id="resultTitle"></p>
     <input id="resultSession" type="hidden">
-    <label>Situação
-      <select id="resultStatus"><option value="done">Realizado</option><option value="planned">Planejado</option><option value="skipped">Não realizado</option></select>
+    <label>Situa��o
+      <select id="resultStatus"><option value="done">Realizado</option><option value="planned">Planejado</option><option value="skipped">N�o realizado</option></select>
     </label>
-    <label>Distância realizada (km)<input id="actualInput" type="number" min="0" max="1000" step="0.01" inputmode="decimal"></label>
+    <label>Dist�ncia realizada (km)<input id="actualInput" type="number" min="0" max="1000" step="0.01" inputmode="decimal"></label>
     <label>Tempo (horas:minutos:segundos)<input id="durationInput" placeholder="00:45:30" inputmode="text" pattern="[0-9]{1,3}:[0-5][0-9]:[0-5][0-9]"></label>
-    <p id="pacePreview" class="hint">Pace: —</p>
-    <label>Observações<textarea id="notesInput" maxlength="20000"></textarea></label>
+    <p id="pacePreview" class="hint">Pace: -</p>
+    <label>Observa��es<textarea id="notesInput" maxlength="20000"></textarea></label>
     <div class="buttons">
       <button class="secondary" type="button" data-close="resultDialog">Cancelar</button>
       <button type="submit">Salvar meu resultado</button>
@@ -326,16 +332,16 @@
     </div>
     <div id="stravaLinkNew" hidden>
       <label>Nome do treino<input id="stravaNewTitle" maxlength="160" autocomplete="off"></label>
-      <label>Período
-        <select id="stravaNewPeriod"><option>Manhã</option><option>Tarde</option><option>Noite</option><option>Não definido</option></select>
+      <label>Per�odo
+        <select id="stravaNewPeriod"><option>Manh�</option><option>Tarde</option><option>Noite</option><option>N�o definido</option></select>
       </label>
       <fieldset>
-        <legend>Também criar para</legend>
-        <p class="hint">Você já está incluído. Marque outros atletas se eles também fizeram esse treino.</p>
+        <legend>Tamb�m criar para</legend>
+        <p class="hint">Voc� j� est� inclu�do. Marque outros atletas se eles tamb�m fizeram esse treino.</p>
         <div id="stravaNewTargets" class="targets"></div>
       </fieldset>
     </div>
-    <button type="button" id="stravaLinkMode" class="secondary full">Não tem o treino? Criar a partir desta corrida</button>
+    <button type="button" id="stravaLinkMode" class="secondary full">N�o tem o treino? Criar a partir desta corrida</button>
     <p id="stravaLinkNote" class="hint"></p>
     <div class="buttons">
       <button type="button" class="secondary" data-strava-close="stravaLinkDialog">Cancelar</button>
@@ -349,3 +355,5 @@
 <script type="module" src="./app.js"></script>
 </body>
 </html>
+
+
