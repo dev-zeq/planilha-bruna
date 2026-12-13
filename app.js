@@ -10,6 +10,7 @@ const URL_API='https://hzcqlygvzxxnvpywzppp.supabase.co';
 const PUBLIC_KEY='sb_publishable_CVtGBZ41EnVTtVsD4yu-Ug_AdiK2J-l';
 const STRAVA_ORIGINS=['https://treinos.paceplus.app'];
 const stravaAvailable=STRAVA_ORIGINS.includes(location.origin)||['127.0.0.1','localhost'].includes(location.hostname);
+let goals=[],goalsAvailable=false,goalVersion=0,goalUser=null;
 let isAdmin=false;let stravaUI=null;let client,user=null,group=null,members=[],base={sessions:[],results:[]},week=monday(),viewing=null,tab='week',rankRange='week',scrollToToday=false,syncing=false,refreshAgain=false,generation=0,refreshPromise=null,authMode='login',formVersion=0,resultVersion=0;
 const snapshotKey=uid=>`treinos:cloud:v2:${uid}`;
 const queueKey=uid=>`treinos:queue:v2:${uid}`;
@@ -154,10 +155,12 @@ function renderRank(){
    return '<p>'+esc(details.join(' · '))+'</p>';
   }).join(''):'<p>Nenhum treino concluído com resultado disponível neste período.</p>'):'';
   const last=latest.length?dateLabel(latest[0].session.training_date):'nenhum resultado visível';
+  const goal=goals.find(g=>g.user_id===m.user_id);
+  const goalDetails=goalsAvailable?'<p><strong>Objetivo:</strong> '+esc(goal?.goal||'não cadastrado')+'</p><p><strong>Próxima prova:</strong> '+esc(goal?.race_name||'não cadastrada')+(goal?.race_date?' · '+esc(dateLabel(goal.race_date)):'')+'</p><button type="button" class="secondary" data-goal-user="'+esc(m.user_id)+'">Editar objetivo e prova</button>':'<p>Objetivo e prova indisponíveis. Atualize quando estiver conectado.</p>';
   return '<li class="note"><strong>'+esc(isAdmin?m.display_name:'Minha evolução')+'</strong><p>'+done+' de '+total+' treinos com conclusão visível</p><p>'+fmtKm(distance)+' km com distância registrada</p>'+
    (own&&paceKm>0?'<p>Pace médio dos treinos com distância e tempo: '+esc(paceText(paceKm,paceSeconds))+'</p>':'')+
    (isAdmin?'<p>Último treino concluído no período: '+esc(last)+'</p><p>'+noVisibleResult+' treino(s) até hoje sem resultado visível</p><button type="button" class="secondary" data-evo-user="'+esc(m.user_id)+'">Ver planilha</button>':'')+
-   history+'</li>';
+   goalDetails+history+'</li>';
  }).join(''));
  $('evolutionHint').textContent=isAdmin?'Treinos sem resultado visível não são necessariamente treinos perdidos. Resultados do Strava de outros alunos não entram neste resumo.':'O histórico mostra até oito treinos concluídos no período. O pace médio usa apenas os registros com tempo e distância.';
 }
@@ -202,7 +205,7 @@ async function refresh(send=true){
  const uid=user?.id,gid=group,gen=generation;
  if(!uid||!gid)return;
  refreshPromise=lock('treinos-sync-'+uid,async()=>{
-  if(!navigator.onLine){message('Sem internet — exibindo a última cópia deste aparelho. Alterações ficam pendentes.');render();return;}
+  if(!navigator.onLine){goals=[];goalsAvailable=false;message('Sem internet — exibindo a última cópia deste aparelho. Alterações ficam pendentes.');render();return;}
   syncing=true;message('Sincronizando agenda…',false,true);
   const current=()=>user?.id===uid&&generation===gen;
   if(send){
@@ -231,6 +234,9 @@ async function refresh(send=true){
    results.push(...await paged('training_results',q=>q.in('session_id',sessions.slice(i,i+100).map(s=>s.id)).order('session_id').order('user_id')));
   }
   if(!current())return;
+  const goalResult=await client.from('training_athlete_goals').select('*').eq('group_id',gid);
+  if(!current())return;
+  goalsAvailable=!goalResult.error;goals=goalResult.error?[]:goalResult.data;
   members=ms;base={sessions,results};write(snapshotKey(uid),{group:gid,members,base,savedAt:new Date().toISOString()});
   render();const pending=queue(uid);
   message(pending.length?`${pending.length} operação(ões) aguardando envio ou revisão.`:'Agenda atualizada. Todas as alterações foram confirmadas.',pending.some(o=>o.error),!pending.length);
@@ -245,7 +251,7 @@ async function handleSession(session){
  const uid=session?.user?.id;
  if(uid===user?.id&&group)return;
  $('adminPanel').hidden=true;$('adminStudents').replaceChildren();
- generation++;stravaUI?.reset();applyRole(false);const previousRefresh=refreshPromise;user=session?.user||null;group=null;members=[];base={sessions:[],results:[]};viewing=null;scrollToToday=true;setTab('week');
+ generation++;goals=[];goalsAvailable=false;goalUser=null;stravaUI?.reset();applyRole(false);const previousRefresh=refreshPromise;user=session?.user||null;group=null;members=[];base={sessions:[],results:[]};viewing=null;scrollToToday=true;setTab('week');
  setHTML($('days'),'');setHTML($('queuePanel'),'');updateSync();$('email').value='';$('password').value='';
  if(!user){showPanel('auth');message('Entre para acessar a agenda compartilhada.');return;}
  const gen=generation;
@@ -359,7 +365,40 @@ $('returnOwn').onclick=()=>{viewing=user.id;render();};
 $('filters').onclick=e=>{const b=e.target.closest('[data-filter]');if(b){viewing=b.dataset.filter;render();}};
 setupPace();
 $('tabs').onclick=e=>{const b=e.target.closest('[data-tab]');if(b)setTab(b.dataset.tab);};
-$('rankList').onclick=e=>{const b=e.target.closest('[data-evo-user]');if(isAdmin&&b&&members.some(m=>m.user_id===b.dataset.evoUser)){viewing=b.dataset.evoUser;setTab('week');render();}};
+$('rankList').onclick=e=>{
+ const edit=e.target.closest('[data-goal-user]');
+ if(edit){
+  const id=edit.dataset.goalUser;
+  if(!goalsAvailable||!members.some(m=>m.user_id===id)||(!isAdmin&&id!==user.id))return;
+  const current=goals.find(g=>g.user_id===id);
+  goalUser=id;goalVersion=current?.version||0;
+  $('goalDialogTitle').textContent=id===user.id?'Meu objetivo e próxima prova':'Objetivo e prova — '+members.find(m=>m.user_id===id).display_name;
+  $('goalInput').value=current?.goal||'';$('raceInput').value=current?.race_name||'';$('raceDateInput').value=current?.race_date||'';
+  $('goalError').textContent='';$('goalDialog').showModal();return;
+ }
+ const b=e.target.closest('[data-evo-user]');if(isAdmin&&b&&members.some(m=>m.user_id===b.dataset.evoUser)){viewing=b.dataset.evoUser;setTab('week');render();}
+};
+$('goalForm').onsubmit=async e=>{
+ e.preventDefault();
+ const button=e.submitter,uid=user?.id,gid=group,gen=generation,target=goalUser;
+ if(button)button.disabled=true;
+ try{
+  if(!uid||!gid||!target||!goalsAvailable||(!isAdmin&&target!==uid))throw Error('Atualize a página e tente novamente.');
+  if(!navigator.onLine)throw Error('Conecte-se à internet para salvar o objetivo e a prova.');
+  const goal=$('goalInput').value.trim(),race=$('raceInput').value.trim(),date=$('raceDateInput').value||null;
+  if(date&&!race)throw Error('Informe o nome da prova para registrar a data.');
+  const result=await client.rpc('save_training_athlete_goal',{p_group:gid,p_user:target,p_goal:goal,p_race_name:race,p_race_date:date,p_version:goalVersion});
+  if(gen!==generation||user?.id!==uid)return;
+  if(result.error){
+   if(/CONFLICT/i.test(result.error.message||''))throw Error('Este objetivo foi alterado em outra sessão. Copie sua alteração, feche a janela e atualize antes de salvar novamente.');
+   throw result.error;
+  }
+  goals=goals.filter(g=>g.user_id!==target);goals.push({group_id:gid,user_id:target,goal,race_name:race,race_date:date,version:result.data});
+  $('goalDialog').close();renderRank();message('Objetivo e prova salvos.');
+  if(refreshPromise)refreshAgain=true;else void guarded(()=>refresh(false));
+ }catch(error){if(gen===generation)$('goalError').textContent=errorText(error);}
+ finally{if(button)button.disabled=false;}
+};
 $('rankPeriod').onclick=e=>{const b=e.target.closest('[data-rank]');if(b){rankRange=b.dataset.rank;renderRank();}};
 // A day with workouts scrolls into view; an empty day starts a new workout on that date.
 $('strip').onclick=e=>{const b=e.target.closest('[data-day]');if(!b)return;const el=document.getElementById('day-'+b.dataset.day);if(el)el.scrollIntoView({block:'start',behavior:'smooth'});else openSession(null,b.dataset.day);};
