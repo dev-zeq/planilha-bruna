@@ -1,3 +1,10 @@
+## 2026-12-13 — Objetivo e próxima prova por atleta
+- Na branch feat/evolucao-alunos, cada aluno pode registrar um objetivo e uma próxima prova; administradores podem ver e editar os dados dos integrantes do grupo.
+- A tabela training_athlete_goals foi adicionada ao Supabase do projeto Treinos. As políticas limitam leitura/escrita ao próprio aluno ou administrador do grupo; a operação de salvar detecta edições concorrentes.
+- Testes: permissões em Postgres isolado e no banco do projeto com identidades fictícias, integralmente revertidas; testes de interface, verificações e CI aprovados no commit 9e645d06.
+- A funcionalidade exige internet para salvar e não entra na fila offline. Um objetivo e uma prova são armazenados por atleta; a interface mantém o texto em caso de conflito.
+- A interface ainda está na branch/PR #20; não foi publicada na main nem no GitHub Pages. Validar com contas reais antes da publicação.
+
 # Progresso do projeto — Planilha de Treinos
 
 Atualizado em: 2026-11-11
