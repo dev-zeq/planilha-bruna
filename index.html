@@ -57,7 +57,7 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/></svg>Semana
     </button>
     <button data-tab="rank">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-6M12 20V5M19 20v-9"/></svg>Ranking
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-6M12 20V5M19 20v-9"/></svg><span id="rankTabLabel">Evolução</span>
     </button>
     <button data-tab="pace">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="7"/><path d="M12 13V9M9 3h6"/></svg>Pace
@@ -93,14 +93,14 @@
   </section>
 
   <section id="tabRank" hidden>
-    <div class="segmented" id="rankPeriod" aria-label="Período do ranking">
+    <div class="segmented" id="rankPeriod" aria-label="Período da evolução">
       <button data-rank="week">Semana</button>
       <button data-rank="month">Mês</button>
       <button data-rank="year">Ano</button>
     </div>
     <h2 class="section-title" id="rankLabel"></h2>
-    <ol id="rankList" class="rank"></ol>
-    <p class="hint">Soma da distância dos treinos concluídos no período. Treinos vindos do Strava só contam para os outros atletas quando quem correu ativa o compartilhamento na aba Strava.</p>
+    <ul id="rankList" class="rank"></ul>
+    <p class="hint" id="evolutionHint"></p>
   </section>
 
   <section id="tabPace" hidden>
@@ -240,7 +240,7 @@
       <p>iPhone: no Safari, Compartilhar → Adicionar à Tela de Início. Android: no Chrome, menu ⋮ → Instalar app.</p>
       <button id="installBtn" hidden>Instalar aplicativo</button>
     </div>
-    <footer>Agenda sincronizada com Supabase. Sem internet, as alterações ficam pendentes neste aparelho até o envio. Versão 2.10.2.</footer>
+    <footer>Agenda sincronizada com Supabase. Sem internet, as alterações ficam pendentes neste aparelho até o envio. Versão 2.11.0.</footer>
   </section>
 </section>
 
