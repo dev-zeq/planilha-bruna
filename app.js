@@ -1,3 +1,4 @@
+import {summarizeAthlete} from './evolution.mjs';
 import {setupStrava,takeStravaReturn} from './strava-client.mjs';
 import {setupPace} from './pace-ui.mjs';
 import {makeAdminService} from './admin.mjs';
@@ -137,14 +138,28 @@ function renderRank(){
  else{from=year+'-01-01';to=year+'-12-31';label='Ano de '+year;}
  for(const b of $('rankPeriod').querySelectorAll('button')){b.classList.toggle('active',b.dataset.rank===rankRange);b.setAttribute('aria-pressed',b.dataset.rank===rankRange);}
  $('rankLabel').textContent=label;
- const rows=(isAdmin?members:members.filter(m=>m.user_id===user.id)).map(m=>{
-  const sessions=v.sessions.filter(s=>s.training_date>=from&&s.training_date<=to&&(!s.target_user_ids.length||s.target_user_ids.includes(m.user_id)));
-  const results=sessions.map(s=>v.results.find(r=>r.session_id===s.id&&r.user_id===m.user_id)).filter(Boolean);
-  const done=results.filter(r=>r.status==='done');
-  return {m,total:sessions.length,done:done.length,km:done.reduce((n,r)=>n+(Number(r.actual_km)||0),0)};
- }).sort((a,b)=>a.m.display_name.localeCompare(b.m.display_name));
- setHTML($('rankList'),rows.map(({m,total,done,km})=>'<li class="note"><strong>'+esc(isAdmin?m.display_name:'Minha evolução')+'</strong><p>'+done+' de '+total+' treinos com conclusão visível</p><p>'+fmtKm(km)+' km registrados</p>'+(isAdmin?'<button type="button" class="secondary" data-evo-user="'+esc(m.user_id)+'">Ver planilha</button>':'')+'</li>').join(''));
- $('evolutionHint').textContent=isAdmin?'Os dados exibidos dependem do que cada aluno registrou e compartilhou.':'Resumo dos treinos e resultados disponíveis na sua conta.';
+ const dateLabel=iso=>iso.slice(8,10)+'/'+iso.slice(5,7)+'/'+iso.slice(0,4);
+ const rows=(isAdmin?members:members.filter(m=>m.user_id===user.id)).map(m=>({
+  m,...summarizeAthlete({sessions:v.sessions,results:v.results,athleteId:m.user_id,viewerId:user.id,from,to,today:isoLocal(now)})
+ })).sort((a,b)=>a.m.display_name.localeCompare(b.m.display_name));
+ setHTML($('rankList'),rows.map(({m,total,done,distance,paceKm,paceSeconds,noVisibleResult,latest})=>{
+  const own=m.user_id===user.id;
+  const history=own?'<p><strong>Histórico no período</strong></p>'+(latest.length?latest.slice(0,8).map(({session,result})=>{
+   const details=[dateLabel(session.training_date),session.title];
+   if(result.actual_km!=null)details.push(fmtKm(result.actual_km)+' km');
+   if(result.actual_km>0&&result.duration_seconds>0)details.push(paceText(result.actual_km,result.duration_seconds));
+   if(result.source==='strava')details.push('Strava');
+   if(result.source_device)details.push(result.source_device);
+   if(result.pending)details.push('envio pendente');
+   return '<p>'+esc(details.join(' · '))+'</p>';
+  }).join(''):'<p>Nenhum treino concluído com resultado disponível neste período.</p>'):'';
+  const last=latest.length?dateLabel(latest[0].session.training_date):'nenhum resultado visível';
+  return '<li class="note"><strong>'+esc(isAdmin?m.display_name:'Minha evolução')+'</strong><p>'+done+' de '+total+' treinos com conclusão visível</p><p>'+fmtKm(distance)+' km com distância registrada</p>'+
+   (own&&paceKm>0?'<p>Pace médio dos treinos com distância e tempo: '+esc(paceText(paceKm,paceSeconds))+'</p>':'')+
+   (isAdmin?'<p>Último treino concluído no período: '+esc(last)+'</p><p>'+noVisibleResult+' treino(s) até hoje sem resultado visível</p><button type="button" class="secondary" data-evo-user="'+esc(m.user_id)+'">Ver planilha</button>':'')+
+   history+'</li>';
+ }).join(''));
+ $('evolutionHint').textContent=isAdmin?'Treinos sem resultado visível não são necessariamente treinos perdidos. Resultados do Strava de outros alunos não entram neste resumo.':'O histórico mostra até oito treinos concluídos no período. O pace médio usa apenas os registros com tempo e distância.';
 }
 function setTab(name){
  tab=name;
