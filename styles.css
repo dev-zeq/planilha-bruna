@@ -594,3 +594,8 @@ legend { font-weight: 650; font-size: 13px; padding: 0; color: var(--text-2); }
 .strava-suggestion button + button { margin-top: 8px; }
 #stravaLinkDialog #stravaLinkMode { margin-top: 12px; }
 #stravaLinkDialog fieldset { margin-top: 12px; }
+
+/* Troca de alunos fica na área administrativa. */
+.people[hidden], .viewing-student[hidden] { display: none; }
+.viewing-student { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin:0 0 12px; padding:12px; border-radius:12px; background:var(--soft); }
+.viewing-student span { font-weight:700; }
