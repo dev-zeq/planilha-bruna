@@ -240,12 +240,24 @@
       <p>iPhone: no Safari, Compartilhar → Adicionar à Tela de Início. Android: no Chrome, menu ⋮ → Instalar app.</p>
       <button id="installBtn" hidden>Instalar aplicativo</button>
     </div>
-    <footer>Agenda sincronizada com Supabase. Sem internet, as alterações ficam pendentes neste aparelho até o envio. Versão 2.12.0.</footer>
+    <footer>Agenda sincronizada com Supabase. Sem internet, as alterações ficam pendentes neste aparelho até o envio. Versão 2.13.0.</footer>
   </section>
 </section>
 
 <p id="pwaMessage" class="hint" role="status"></p>
 </div>
+
+<dialog id="goalDialog">
+  <form id="goalForm">
+    <h2 id="goalDialogTitle">Objetivo e próxima prova</h2>
+    <label>Objetivo<textarea id="goalInput" maxlength="300" rows="3" placeholder="Ex.: completar minha primeira meia maratona"></textarea></label>
+    <label>Próxima prova<input id="raceInput" maxlength="160" placeholder="Nome da prova"></label>
+    <label>Data da prova<input id="raceDateInput" type="date"></label>
+    <p class="hint">Disponível para você e os administradores. Para limpar os dados, apague os campos e salve.</p>
+    <p id="goalError" class="hint" role="alert"></p>
+    <div class="buttons"><button class="secondary" type="button" data-close="goalDialog">Cancelar</button><button type="submit">Salvar</button></div>
+  </form>
+</dialog>
 
 <dialog id="sessionDialog">
   <form id="sessionForm">
