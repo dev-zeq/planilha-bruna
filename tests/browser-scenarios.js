@@ -3,12 +3,12 @@ const wait=async predicate=>{for(let i=0;i<500;i++){if(predicate())return;await 
 const assert=(value,text)=>{if(!value)throw Error(text);};
 const submit=id=>$(id).dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));
 const login=async email=>{$('email').value=email;$('password').value='test-only-password';submit('authForm');await wait(()=>!$('appPanel').hidden);await wait(()=>document.querySelectorAll('[data-filter]').length===3);};
-const statusSynced=()=>$('statusMessage').textContent.includes('Todas as alterações');
+const statusSynced=()=>$('statusMessage').textContent.includes('Todas as altera��es');
 try{
  if(state.invitation){await wait(()=>$('authTitle').textContent==='Definir nova senha');assert($('appPanel').hidden,'invite waits for password');$('password').value='test-only-new-password';submit('authForm');await wait(()=>!$('appPanel').hidden);assert(state.passwordSet,'invitation password saved');await wait(()=>document.querySelectorAll('[data-filter]').length===3);$('logout').click();await wait(()=>!$('authPanel').hidden);}
  await wait(()=>$('statusMessage').textContent.includes('Entre para'));
  await login('a@example.invalid');await wait(statusSynced);
- $('new').click();assert($('sessionDialog').open,'new dialog');$('titleInput').value='<img src=x onerror=alert(1)>';$('trainingDate').value=new Date().toISOString().slice(0,10);$('plannedInput').value='10';submit('sessionForm');
+ $('new').click();assert($('sessionDialog').open,'new dialog');$('titleInput').value='<img src=x onerror=alert(1)>';$('trainingDate').value=new Date().toISOString().slice(0,10);$('plannedInput').value='10';for(const target of $('targets').querySelectorAll('input'))target.checked=true;submit('sessionForm');
  await wait(()=>state.sessions.length===1);await wait(statusSynced);
  assert(!document.querySelector('#days img'),'XSS title escaped');
  document.querySelector('[data-result]').click();$('actualInput').value='10';$('durationInput').value='00:40:00';submit('resultForm');await wait(()=>state.results.length===1);await wait(statusSynced);
@@ -45,7 +45,7 @@ try{
  const boxes=[...$('planTargets').querySelectorAll('input')];assert(boxes.filter(b=>b.checked).length===1,'only viewed athlete preselected');
  submit('planForm');await wait(()=>state.sessions.length===before+2);await wait(statusSynced);
  const made=state.sessions.slice(before);assert(made.every(x=>x.target_user_ids.length===1&&x.version===1&&x.state==='planned'),'created for one athlete via normal create');
- $('pastePlan').click();$('planText').value=plan;$('planReview').click();assert($('planError').textContent.includes('já constam'),'repeat ignored');assert(state.sessions.length===before+2,'no duplicates');$('planDialog').close();}
+ $('pastePlan').click();$('planText').value=plan;$('planReview').click();assert($('planError').textContent.includes('j� constam'),'repeat ignored');assert(state.sessions.length===before+2,'no duplicates');$('planDialog').close();}
  // Pace tab: calculators and tables work, errors are explained, and the page never scrolls sideways on mobile.
  {document.querySelector('[data-tab="pace"]').click();assert(!$('tabPace').hidden&&$('tabWeek').hidden,'Pace tab shown');
  const type=(id,value)=>{$(id).value=value;$(id).dispatchEvent(new Event('input',{bubbles:true}));$(id).dispatchEvent(new Event('change',{bubbles:true}));};
@@ -85,3 +85,5 @@ try{
  assert(state.sessions.length===before+1,'exactly one workout was created');}
  const result=document.createElement('pre');result.id='smoke-result';result.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere';result.textContent='PASS: invite password setup, login A/B/C, shared create/edit/delete, own completion, grouped warmup/main/cooldown, private Strava panel reset, manual sync and explicit CAS link, escaped HTML, persisted network failure, retry and CAS conflict';document.body.append(result);
 }catch(error){const result=document.createElement('pre');result.id='smoke-result';result.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere';result.textContent='FAIL: '+error.stack+'; STATUS: '+$('statusMessage').textContent;document.body.append(result);}
+
+
