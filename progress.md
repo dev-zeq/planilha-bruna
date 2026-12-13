@@ -569,3 +569,12 @@ A cada alteração, atualizar: **data, arquivos/área alterados, mudanças reali
 - `strava-suggest.mjs` concentra o agrupamento de gravações (antes dentro de `strava-client.mjs`, agora compartilhado) e a nova sugestão. `app.js` ganhou `createSessionConfirmed`, que cria o treino pela fila e espera o servidor antes do vínculo.
 - Testes: 10 novos em `tests/strava-suggest.test.mjs` (67 no total aprovados) e cenário de navegador novo (cartão, janela em modo criar, atletas, um único treino criado, vínculo com versão 0, gravação de 17 m ignorada). Mock do Strava passou a ter a tabela de vínculos e vínculo sem resultado anterior. Conferido visualmente em Chromium (390 px, tema escuro) com dados fictícios.
 - Sem mudança de banco, Edge Function ou credenciais. Falta conferir no celular real depois da publicação.
+
+
+## 2026-12-12 — Alunos do Renato: início da implementação
+
+- Branch `feat/renato-alunos`; implementada base de administradores no projeto `planilha-treinos` com Ezequiel, Bruna e Renato, e função de consulta restrita. Cadastro de novos alunos segue bloqueado no banco até concluir e validar o fluxo.
+- Aplicada separação de acesso no banco: pessoas não administradoras leem apenas membros próprios, treinos destinados a elas e resultados próprios; administradores acessam treinos do grupo e resultados manuais, mantendo regra de consentimento para resultados Strava.
+- Ensaio transacional com identidades fictícias comprovou leitura individual, bloqueio de alteração alheia e acesso administrativo, e foi revertido. Verificado acesso dos três administradores aos treinos existentes. Migrações e teste registrados em `supabase/coach-administration.sql`, `supabase/coach-individual-access.sql` e `tests/coach-individual-rls.sql`.
+- Preparada na branch seção administrativa na aba Conta, com lista de contas e atalho para a planilha; não publicada nem validada no navegador. Novos treinos exigem destinatários na versão em desenvolvimento. 70 testes unitários e verificação de sintaxe passaram.
+- Pendente: integrar cadastro seguro e interface do aluno, testar visualmente e em contas reais, revisar efeitos de funções Strava/RLS e filas antigas, depois liberar cadastro. A função `training_admin_students` é SECURITY DEFINER intencional, valida o administrador no servidor e figura no relatório de segurança do Supabase; a função de cadastro permanece sem EXECUTE para authenticated. Não divulgar como sistema pronto.
