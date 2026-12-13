@@ -16,6 +16,7 @@
   if(state.offline)return {error:{message:'Failed to fetch'}};
   if(name==='set_strava_sharing'){members.find(m=>m.user_id===state.user.id).strava_shared_at=args.p_share?new Date().toISOString():null;return {data:null};}
   if(name==='claim_training_invitation')return {data:'g'};
+  if(name==='training_is_admin')return {data:false};
   if(state.operations.has(op_id))return {data:null};
   const d=body.data;
   if(body.kind==='create'||body.kind==='import'){if(!state.sessions.some(s=>s.id===d.id))state.sessions.push({...d,version:1,deleted_at:null});}
@@ -37,3 +38,5 @@
  }};
  window.supabase={createClient:()=>{history.replaceState(null,'',location.pathname);return client;}};
 })();
+
+
