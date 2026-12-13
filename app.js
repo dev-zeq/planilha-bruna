@@ -1,8 +1,9 @@
+import {sessionCard, athleteCard, fmtKm, initials, icon} from './cards.mjs';
 import {summarizeAthlete} from './evolution.mjs';
 import {setupStrava,takeStravaReturn} from './strava-client.mjs';
 import {setupPace} from './pace-ui.mjs';
 import {makeAdminService} from './admin.mjs';
-import {LEGACY_KEY, PERIODS, escapeHTML as esc, isoLocal, monday, durationSeconds, durationText, paceText, numberOrNull, validateLegacy, legacyOperations, legacyUUID, projectSnapshot, lockWithTakeover, sessionState, SESSION_STATES, parsePlan, planOperations} from './core.mjs';
+import {LEGACY_KEY, PERIODS, escapeHTML as esc, isoLocal, monday, durationSeconds, durationText, paceText, numberOrNull, validateLegacy, legacyOperations, legacyUUID, projectSnapshot, lockWithTakeover, sessionState, parsePlan, planOperations} from './core.mjs';
 
 const stravaReturn=takeStravaReturn();
 const $=id=>document.getElementById(id);
@@ -11,7 +12,7 @@ const PUBLIC_KEY='sb_publishable_CVtGBZ41EnVTtVsD4yu-Ug_AdiK2J-l';
 const STRAVA_ORIGINS=['https://treinos.paceplus.app'];
 const stravaAvailable=STRAVA_ORIGINS.includes(location.origin)||['127.0.0.1','localhost'].includes(location.hostname);
 let goals=[],goalsAvailable=false,goalVersion=0,goalUser=null;
-let isAdmin=false;let stravaUI=null;let client,user=null,group=null,members=[],base={sessions:[],results:[]},week=monday(),viewing=null,tab='week',rankRange='week',scrollToToday=false,syncing=false,refreshAgain=false,generation=0,refreshPromise=null,authMode='login',formVersion=0,resultVersion=0;
+let isAdmin=false;let stravaUI=null;let client,user=null,group=null,members=[],base={sessions:[],results:[]},week=monday(),viewing=null,tab='week',rankRange='week',syncing=false,refreshAgain=false,generation=0,refreshPromise=null,authMode='login',formVersion=0,resultVersion=0;
 const snapshotKey=uid=>`treinos:cloud:v2:${uid}`;
 const queueKey=uid=>`treinos:queue:v2:${uid}`;
 const read=(key,fallback)=>{const raw=localStorage.getItem(key);return raw===null?fallback:JSON.parse(raw);};
@@ -32,7 +33,13 @@ function errorText(error){
 }
 async function guarded(fn,button){
  if(button)button.disabled=true;
- try{await fn();}catch(e){message(errorText(e),true);}finally{if(button)button.disabled=false;}
+ const dialog=button?.closest('dialog');
+ const inline=dialog?.querySelector('[data-error]');
+ if(inline)inline.textContent='';
+ try{await fn();}catch(e){
+  if(inline&&dialog.open){inline.textContent=errorText(e);inline.scrollIntoView({block:'nearest'});}
+  else message(errorText(e),true);
+ }finally{if(button)button.disabled=false;}
 }
 // A full sync may legitimately hold its lock across several slow requests; queue edits are instant.
 function lock(name,fn){return lockWithTakeover(name,fn,name.startsWith('treinos-sync-')?90000:8000);}
@@ -45,7 +52,6 @@ const monthLong=new Intl.DateTimeFormat('pt-BR',{month:'long'});
 const monthShort=new Intl.DateTimeFormat('pt-BR',{month:'short'});
 const cap=text=>text.charAt(0).toUpperCase()+text.slice(1);
 const addDays=(date,n)=>{const d=new Date(date);d.setDate(d.getDate()+n);return d;};
-const fmtKm=value=>(Number(value)||0).toLocaleString('pt-BR',{maximumFractionDigits:2});
 const periodOrder=p=>{const i=PERIODS.indexOf(p);return i<0?PERIODS.length:i;};
 // Skip DOM writes when nothing changed, so the 20 s poll never closes an open menu.
 const htmlCache=new WeakMap();
@@ -66,44 +72,27 @@ function updateSync(){
   :['Em dia','ok'];
  el.hidden=false;el.textContent=text;el.className='sync '+kind;
 }
-function sessionCard(s,result,own,stravaPrivate,todayISO){
- const done=result?.status==='done',state=sessionState(s,result,todayISO);
- const tag=s.pending?'Aguardando envio':SESSION_STATES[state];
- const periodTone=s.period==='Manhã'?'morning':s.period==='Tarde'?'afternoon':s.period==='Noite'?'night':'';
- const chips=[s.period!=='Não definido'?`<span class="chip ${periodTone}">${esc(s.period)}</span>`:'',s.planned_km!=null?`<span class="chip km-plan">${esc(fmtKm(s.planned_km)+' km planejados')}</span>`:''].filter(Boolean).join('');
- let outcome='';
- if(done){
-  const pills=[['res-done','✓ Feito']];
-  if(result.actual_km!=null)pills.push(['res-km',fmtKm(result.actual_km)+' km']);
-  if(result.duration_seconds!=null)pills.push(['res-time',durationText(result.duration_seconds)],['res-pace',paceText(result.actual_km,result.duration_seconds)]);
-  if(result.source==='strava')pills.push(['res-strava',stravaPrivate?'Strava (privado)':'Strava']);
-  // Credit the recording device, as the Strava API policy requires for Garmin data.
-  if(result.source_device)pills.push(['res-device',result.source_device]);
-  if(result.pending)pills.push(['res-pending','envio pendente']);
-  outcome=`<div class="result ok">${pills.map(([cls,txt])=>`<span class="res-pill ${cls}">${esc(txt)}</span>`).join(' ')}</div>`;
- }else if(result?.status==='skipped')outcome=`<p class="result skip">Não realizado${result.pending?' · envio pendente':''}</p>`;
- else if(!own)outcome='<p class="result none">Ainda não registrado</p>';
- if(result?.notes)outcome+=`<p class="notes">${esc(result.notes)}</p>`;
- return `<article class="entry ${state}"><div class="head"><strong>${esc(s.title)}</strong>${tag?`<span class="tag${s.pending?'':' '+state}">${tag}</span>`:''}<details class="menu"><summary aria-label="Mais ações">⋯</summary><div><button class="secondary" data-edit="${s.id}">Editar</button><button class="danger" data-delete="${s.id}">Excluir</button></div></details></div>${chips?`<div class="meta">${chips}</div>`:''}${s.description?`<p class="desc">${esc(s.description)}</p>`:''}${outcome}${own?`<button class="full${(result&&result.status!=='planned')||state==='planned'||state==='open'?' secondary':''}" data-result="${s.id}">${done?'Meu resultado':'Concluir treino'}</button>`:''}</article>`;
-}
 function render(){
  if(!user||!group)return;
  // Each account opens on its own schedule; another athlete is shown only on request.
- if(!members.some(m=>m.user_id===viewing))viewing=user.id;
+ if(!isAdmin||!members.some(m=>m.user_id===viewing))viewing=user.id;
  const own=viewing===user.id,q=queue(user.id),v=view(),end=addDays(week,6),from=isoLocal(week),to=isoLocal(end),todayISO=isoLocal(new Date());
  $('accountName').textContent=members.find(m=>m.user_id===user.id)?.display_name||user.email;
  $('viewingStudent').hidden=own;
  $('viewingStudentName').textContent=own?'':'Planilha de '+(members.find(m=>m.user_id===viewing)?.display_name||'aluno');
- const people=[...members].sort((a,b)=>(b.user_id===user.id)-(a.user_id===user.id));
- setHTML($('filters'),people.map(m=>{const tone=Math.max(0,members.findIndex(x=>x.user_id===m.user_id))%4;return `<button data-filter="${esc(m.user_id)}" data-tone="${tone}" class="${viewing===m.user_id?'active':''}" aria-pressed="${viewing===m.user_id}"><span class="dot" aria-hidden="true"></span>${esc(m.display_name)}</button>`;}).join(''));
+ $('profile').textContent=initials($('accountName').textContent);
+ $('profile').hidden=false;
  $('period').textContent=weekLabel(week,end);
  $('today').hidden=isoLocal(monday())===from;
  const sessions=v.sessions.filter(s=>s.training_date>=from&&s.training_date<=to&&(!s.target_user_ids.length||s.target_user_ids.includes(viewing)));
  const resultOf=s=>v.results.find(r=>r.session_id===s.id&&r.user_id===viewing);
  const stravaPrivate=!members.find(m=>m.user_id===viewing)?.strava_shared_at;
  const done=sessions.filter(s=>resultOf(s)?.status==='done');
- $('summaryDone').textContent=sessions.length?`${done.length} de ${sessions.length} ${sessions.length===1?'feito':'feitos'}`:'Nenhum treino nesta semana';
- $('summaryKm').textContent=fmtKm(done.reduce((sum,s)=>sum+(Number(resultOf(s).actual_km)||0),0))+' km';
+ $('summaryLabel').textContent=own?'Distância na semana':'Distância visível';
+ $('summaryDone').textContent=!sessions.length?'Nenhum treino agendado':
+  own?done.length+' de '+sessions.length+(sessions.length===1?' treino concluído':' treinos concluídos'):
+  done.length+' '+(done.length===1?'conclusão visível':'conclusões visíveis')+' de '+sessions.length;
+ $('summaryKm').textContent=fmtKm(done.reduce((sum,s)=>sum+(Number(resultOf(s).actual_km)||0),0));
  $('summaryBar').style.width=(sessions.length?Math.round(done.length/sessions.length*100):0)+'%';
  const days=Array.from({length:7},(_,i)=>{
   const date=addDays(week,i),iso=isoLocal(date);
@@ -112,22 +101,23 @@ function render(){
  });
  setHTML($('strip'),days.map(d=>{
   const states=d.rows.map(s=>sessionState(s,resultOf(s),todayISO));
-  const state=!states.length?'':states.includes('late')?'late':states.every(x=>x==='done'||x==='skipped')?'ok':'todo';
+  const state=!states.length?'':states.every(x=>x==='done')?'ok':'todo';
   const label=`${d.name} ${d.date.getDate()}: ${d.rows.length?d.rows.length+' treino(s)':'sem treino, tocar para planejar'}`;
-  return `<button data-day="${d.iso}" class="${state}${d.iso===todayISO?' today':''}" aria-label="${esc(label)}">${esc(weekdayShort.format(d.date).replace('.',''))}<b>${d.date.getDate()}</b><i></i></button>`;
+  return `<button data-day="${d.iso}" class="${state}${d.iso===todayISO?' today':''}" aria-label="${esc(label)}">${esc(weekdayShort.format(d.date).replace('.',''))}<b>${d.date.getDate()}</b>${state==='ok'?icon('check'):'<i></i>'}</button>`;
  }).join(''));
- const empty=days.filter(d=>!d.rows.length).map(d=>d.name);
- const emptyText=empty.length===7?'Nenhum treino nesta semana. Toque em um dia ou em Novo treino para planejar.'
-  :empty.length?cap(empty.length>1?empty.slice(0,-1).join(', ')+' e '+empty.at(-1):empty[0])+' sem treino'
-  :'';
- setHTML($('days'),days.filter(d=>d.rows.length).map(d=>`<section class="day${d.iso===todayISO?' is-today':''}" id="day-${d.iso}"><h2>${d.iso===todayISO?'<span class="day-today">Hoje</span> ':''}<span class="day-name">${esc(d.iso===todayISO?d.name:cap(d.name))} ${d.date.getDate()}</span><span class="day-count">${d.rows.length}</span></h2>${d.rows.map(s=>sessionCard(s,resultOf(s),own,stravaPrivate,todayISO)).join('')}</section>`).join('')+(emptyText?`<p class="empty-days">${esc(emptyText)}</p>`:''));
- if(scrollToToday){
-  scrollToToday=false;
-  const first=days.find(d=>d.rows.length);
-  if(first&&first.iso!==todayISO)document.getElementById('day-'+todayISO)?.scrollIntoView({block:'start'});
- }
+ // Keep today and upcoming sessions first without scrolling past the calendar.
+ const scheduled=days.filter(d=>d.rows.length);
+ const current=scheduled.filter(d=>d.iso>=todayISO);
+ const earlier=scheduled.filter(d=>d.iso<todayISO);
+ const dayCard=d=>`<section class="day${d.iso===todayISO?' is-today':''}" id="day-${d.iso}">
+  <h2>${d.iso===todayISO?'<span class="day-today">Hoje</span>':''}${esc(cap(d.name))}, ${d.date.getDate()} ${monthShort.format(d.date).replace('.','')}</h2>
+  ${d.rows.map(s=>sessionCard(s,resultOf(s),own,stravaPrivate,todayISO)).join('')}
+ </section>`;
+ const empty=`<section class="empty">${icon('run')}<h2>Semana livre</h2><p>Escolha um dia no calendário para adicionar o primeiro treino.</p></section>`;
+ setHTML($('days'),!scheduled.length?empty:
+  current.map(dayCard).join('')+(current.length&&earlier.length?'<h2 class="earlier">Dias anteriores</h2>':'')+earlier.map(dayCard).join(''));
  $('queuePanel').hidden=!q.length;
- setHTML($('queuePanel'),`<strong>${q.length} operação(ões) pendente(s) neste aparelho</strong><p>Os dados abaixo ainda precisam ser confirmados pelo servidor.</p>${q.some(o=>o.error)?'<p>Uma operação parou a fila. Exporte as pendências antes de descartá-la. Depois revise o treino atualizado.</p>':''}<ul>${q.filter(o=>o.error).map(o=>`<li>${esc(o.body.data.title||o.body.kind)}: ${esc(o.error)} <button class="danger small" data-discard="${o.id}">Descartar esta operação</button></li>`).join('')}</ul><div class="actions"><button id="sendPending">Tentar enviar</button><button class="secondary" id="backupPending">Exportar pendências</button></div>`);
+ setHTML($('queuePanel'),`<strong>${q.length} ${q.length===1?'alteração pendente':'alterações pendentes'}</strong><p>Os dados estão salvos neste aparelho até a confirmação do envio.</p>${q.some(o=>o.error)?'<p>Uma operação parou a fila. Exporte as pendências antes de descartá-la. Depois revise o treino atualizado.</p>':''}<ul>${q.filter(o=>o.error).map(o=>`<li>${esc(o.body.data.title||o.body.kind)}: ${esc(o.error)} <button class="danger small" data-discard="${esc(o.id)}">Descartar esta operação</button></li>`).join('')}</ul><div class="actions"><button id="sendPending">Tentar enviar</button><button class="secondary" id="backupPending">Exportar pendências</button></div>`);
  if(tab==='rank')renderRank();
  updateSync();
 }
@@ -139,33 +129,33 @@ function renderRank(){
  else{from=year+'-01-01';to=year+'-12-31';label='Ano de '+year;}
  for(const b of $('rankPeriod').querySelectorAll('button')){b.classList.toggle('active',b.dataset.rank===rankRange);b.setAttribute('aria-pressed',b.dataset.rank===rankRange);}
  $('rankLabel').textContent=label;
- const dateLabel=iso=>iso.slice(8,10)+'/'+iso.slice(5,7)+'/'+iso.slice(0,4);
  const rows=(isAdmin?members:members.filter(m=>m.user_id===user.id)).map(m=>({
   m,...summarizeAthlete({sessions:v.sessions,results:v.results,athleteId:m.user_id,viewerId:user.id,from,to,today:isoLocal(now)})
  })).sort((a,b)=>a.m.display_name.localeCompare(b.m.display_name));
- setHTML($('rankList'),rows.map(({m,total,done,distance,paceKm,paceSeconds,noVisibleResult,latest})=>{
-  const own=m.user_id===user.id;
-  const history=own?'<p><strong>Histórico no período</strong></p>'+(latest.length?latest.slice(0,8).map(({session,result})=>{
-   const details=[dateLabel(session.training_date),session.title];
-   if(result.actual_km!=null)details.push(fmtKm(result.actual_km)+' km');
-   if(result.actual_km>0&&result.duration_seconds>0)details.push(paceText(result.actual_km,result.duration_seconds));
-   if(result.source==='strava')details.push('Strava');
-   if(result.source_device)details.push(result.source_device);
-   if(result.pending)details.push('envio pendente');
-   return '<p>'+esc(details.join(' · '))+'</p>';
-  }).join(''):'<p>Nenhum treino concluído com resultado disponível neste período.</p>'):'';
-  const last=latest.length?dateLabel(latest[0].session.training_date):'nenhum resultado visível';
-  const goal=goals.find(g=>g.user_id===m.user_id);
-  const goalDetails=goalsAvailable?'<p><strong>Objetivo:</strong> '+esc(goal?.goal||'não cadastrado')+'</p><p><strong>Próxima prova:</strong> '+esc(goal?.race_name||'não cadastrada')+(goal?.race_date?' · '+esc(dateLabel(goal.race_date)):'')+'</p><button type="button" class="secondary" data-goal-user="'+esc(m.user_id)+'">Editar objetivo e prova</button>':'<p>Objetivo e prova indisponíveis. Atualize quando estiver conectado.</p>';
-  return '<li class="note"><strong>'+esc(isAdmin?m.display_name:'Minha evolução')+'</strong><p>'+done+' de '+total+' treinos com conclusão visível</p><p>'+fmtKm(distance)+' km com distância registrada</p>'+
-   (own&&paceKm>0?'<p>Pace médio dos treinos com distância e tempo: '+esc(paceText(paceKm,paceSeconds))+'</p>':'')+
-   (isAdmin?'<p>Último treino concluído no período: '+esc(last)+'</p><p>'+noVisibleResult+' treino(s) até hoje sem resultado visível</p><button type="button" class="secondary" data-evo-user="'+esc(m.user_id)+'">Ver planilha</button>':'')+
-   goalDetails+history+'</li>';
- }).join(''));
- $('evolutionHint').textContent=isAdmin?'Treinos sem resultado visível não são necessariamente treinos perdidos. Resultados do Strava de outros alunos não entram neste resumo.':'O histórico mostra até oito treinos concluídos no período. O pace médio usa apenas os registros com tempo e distância.';
+ const findGoal=id=>goals.find(g=>g.user_id===id);
+ const expanded=new Set([...$('rankList').querySelectorAll('[data-member] details[open]')].map(item=>item.parentElement.dataset.member));
+ setHTML($('rankList'),rows.map(row=>athleteCard(row,row.m.user_id===user.id,isAdmin,findGoal(row.m.user_id),goalsAvailable)).join(''));
+ for(const card of $('rankList').querySelectorAll('[data-member]')){if(expanded.has(card.dataset.member))card.querySelector('details').open=true;}
+ filterStudents();
+ $('evolutionHint').textContent=isAdmin?'Só entram resultados visíveis, sem o Strava de outros atletas. Treinos sem resultado visível não são necessariamente treinos perdidos.':'Os últimos oito treinos concluídos aparecem no histórico. O pace médio usa todos os resultados com tempo e distância do período.';
 }
+function filterStudents(){
+ const normalize=value=>value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+ const query=normalize($('studentSearch').value.trim());
+ const cards=$('rankList').querySelectorAll('[data-member]');
+ for(const card of cards)card.hidden=!normalize(card.querySelector('h3').textContent).includes(query);
+ $('noMatches').hidden=!isAdmin||!cards.length||[...cards].some(c=>!c.hidden);
+}
+$('studentSearch').oninput=filterStudents;
+$('profile').onclick=()=>setTab('account');
+$('manageStudents').onclick=()=>{
+ if(!isAdmin)return;
+ setTab('account');
+ $('adminPanel').scrollIntoView({block:'start'});
+};
 function setTab(name){
  tab=name;
+ $('loadingWeek').hidden=true;
  for(const [id,key] of [['tabWeek','week'],['tabRank','rank'],['tabPace','pace'],['tabStrava','strava'],['tabAccount','account']])$(id).hidden=key!==name;
  for(const b of $('tabs').querySelectorAll('button')){const on=b.dataset.tab===name;b.classList.toggle('active',on);if(on)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');}
  if(name==='rank')renderRank();
@@ -239,21 +229,27 @@ async function refresh(send=true){
   goalsAvailable=!goalResult.error;goals=goalResult.error?[]:goalResult.data;
   members=ms;base={sessions,results};write(snapshotKey(uid),{group:gid,members,base,savedAt:new Date().toISOString()});
   render();const pending=queue(uid);
-  message(pending.length?`${pending.length} operação(ões) aguardando envio ou revisão.`:'Agenda atualizada. Todas as alterações foram confirmadas.',pending.some(o=>o.error),!pending.length);
+  message(pending.length?`${pending.length} ${pending.length===1?'alteração':'alterações'} aguardando envio ou revisão.`:'Agenda atualizada. Todas as alterações foram confirmadas.',pending.some(o=>o.error),!pending.length);
  }).finally(()=>{
   refreshPromise=null;syncing=false;updateSync();
   if(refreshAgain){refreshAgain=false;if(user?.id===uid&&navigator.onLine)void guarded(()=>refresh(true));}
  });
  return refreshPromise;
 }
-function showPanel(name){for(const id of ['auth','access','app'])$(id+'Panel').hidden=id!==name;for(const id of ['exportCloud','migrate','importBtn'])$(id).hidden=name!=='app';}
+function showPanel(name){$('tabs').hidden=name!=='app';if(name!=='app')$('profile').hidden=true;for(const id of ['auth','access','app'])$(id+'Panel').hidden=id!==name;for(const id of ['exportCloud','migrate','importBtn'])$(id).hidden=name!=='app';}
 async function handleSession(session){
  const uid=session?.user?.id;
  if(uid===user?.id&&group)return;
+ $('studentSearch').value='';
+ $('profile').textContent='';
+ $('accountName').textContent='';
+ $('summaryKm').textContent='';$('summaryDone').textContent='';$('summaryBar').style.width='0';
+ $('viewingStudent').hidden=true;setHTML($('strip'),'');
+ setHTML($('rankList'),'');
  $('adminPanel').hidden=true;$('adminStudents').replaceChildren();
- generation++;goals=[];goalsAvailable=false;goalUser=null;stravaUI?.reset();applyRole(false);const previousRefresh=refreshPromise;user=session?.user||null;group=null;members=[];base={sessions:[],results:[]};viewing=null;scrollToToday=true;setTab('week');
+ generation++;goals=[];goalsAvailable=false;goalUser=null;stravaUI?.reset();const previousRefresh=refreshPromise;user=session?.user||null;group=null;$('profile').hidden=true;members=[];base={sessions:[],results:[]};viewing=null;week=monday();setTab('week');applyRole(false);
  setHTML($('days'),'');setHTML($('queuePanel'),'');updateSync();$('email').value='';$('password').value='';
- if(!user){showPanel('auth');message('Entre para acessar a agenda compartilhada.');return;}
+ if(!user){showPanel('auth');message('Entre para acessar a agenda compartilhada.',false,true);return;}
  const gen=generation;
  if(!navigator.onLine){
   const saved=read(snapshotKey(uid),null);
@@ -265,12 +261,25 @@ async function handleSession(session){
  const membership=check(await client.from('training_members').select('*').eq('user_id',uid).order('created_at').limit(1));
  if(gen!==generation)return;
  if(!membership.length){localStorage.removeItem(snapshotKey(uid));showPanel('access');message('E-mail sem autorização para o grupo ou confirmação pendente.');return;}
- if(previousRefresh)await previousRefresh.catch(()=>{});if(gen!==generation)return;group=membership[0].group_id;showPanel('app');await refresh(true);await loadAdminPanel(gen);await stravaUI?.load();
+ if(previousRefresh)await previousRefresh.catch(()=>{});if(gen!==generation)return;group=membership[0].group_id;
+ $('loadingWeek').hidden=false;$('tabWeek').hidden=true;
+ showPanel('app');
+ try{await refresh(true);}
+ finally{
+  if(gen===generation){$('loadingWeek').hidden=true;$('tabWeek').hidden=tab!=='week';}
+ }
+ if(gen!==generation)return;
+ await loadAdminPanel(gen);await stravaUI?.load();
 }
 function applyRole(admin){
  isAdmin=admin;
  $('rankTabLabel').textContent=admin?'Alunos':'Evolução';
  $('backupNote').hidden=!admin;
+ $('rankTitle').textContent=admin?'Alunos':'Minha evolução';
+ $('searchRow').hidden=!admin;
+ if(admin)$('rankList').before($('evolutionHint'));else $('rankList').after($('evolutionHint'));
+ $('manageStudents').hidden=!admin;
+ if(tab==='rank'&&user&&group)renderRank();
 
 }
 async function loadAdminPanel(gen){
@@ -289,7 +298,7 @@ async function loadAdminPanel(gen){
    if(student.user_id&&members.some(m=>m.user_id===student.user_id)){
     const button=document.createElement('button');button.type='button';button.className='secondary';
     button.textContent='Ver planilha';
-    button.addEventListener('click',()=>{viewing=student.user_id;setTab('week');render();});
+    button.addEventListener('click',()=>{if(!isAdmin)return;week=monday();viewing=student.user_id;setTab('week');render();});
     row.append(button);
    }
    container.append(row);
@@ -360,9 +369,9 @@ $('planForm').onsubmit=e=>{e.preventDefault();void guarded(async()=>{
  const targets=Array.from($('planTargets').querySelectorAll('input:checked'),x=>x.value);
  await enqueueMany(planOperations(planItems,group,targets,()=>crypto.randomUUID()));
  planItems=[];$('planDialog').close();
-},e.submitter);};$('prev').onclick=()=>{week.setDate(week.getDate()-7);render();};$('next').onclick=()=>{week.setDate(week.getDate()+7);render();};$('today').onclick=()=>{week=monday();scrollToToday=true;render();};
+},e.submitter);};$('prev').onclick=()=>{week.setDate(week.getDate()-7);render();};$('next').onclick=()=>{week.setDate(week.getDate()+7);render();};$('today').onclick=()=>{week=monday();render();};
 $('returnOwn').onclick=()=>{viewing=user.id;render();};
-$('filters').onclick=e=>{const b=e.target.closest('[data-filter]');if(b){viewing=b.dataset.filter;render();}};
+
 setupPace();
 $('tabs').onclick=e=>{const b=e.target.closest('[data-tab]');if(b)setTab(b.dataset.tab);};
 $('rankList').onclick=e=>{
@@ -376,7 +385,7 @@ $('rankList').onclick=e=>{
   $('goalInput').value=current?.goal||'';$('raceInput').value=current?.race_name||'';$('raceDateInput').value=current?.race_date||'';
   $('goalError').textContent='';$('goalDialog').showModal();return;
  }
- const b=e.target.closest('[data-evo-user]');if(isAdmin&&b&&members.some(m=>m.user_id===b.dataset.evoUser)){viewing=b.dataset.evoUser;setTab('week');render();}
+ const b=e.target.closest('[data-evo-user]');if(isAdmin&&b&&members.some(m=>m.user_id===b.dataset.evoUser)){week=monday();viewing=b.dataset.evoUser;setTab('week');render();}
 };
 $('goalForm').onsubmit=async e=>{
  e.preventDefault();
@@ -401,9 +410,15 @@ $('goalForm').onsubmit=async e=>{
 };
 $('rankPeriod').onclick=e=>{const b=e.target.closest('[data-rank]');if(b){rankRange=b.dataset.rank;renderRank();}};
 // A day with workouts scrolls into view; an empty day starts a new workout on that date.
-$('strip').onclick=e=>{const b=e.target.closest('[data-day]');if(!b)return;const el=document.getElementById('day-'+b.dataset.day);if(el)el.scrollIntoView({block:'start',behavior:'smooth'});else openSession(null,b.dataset.day);};
+$('strip').onclick=e=>{const b=e.target.closest('[data-day]');if(!b)return;const el=document.getElementById('day-'+b.dataset.day);if(el)el.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});else openSession(null,b.dataset.day);};
 document.addEventListener('click',e=>{for(const menu of document.querySelectorAll('.menu[open]'))if(!menu.contains(e.target)||e.target.closest('.menu button'))menu.open=false;});
 $('days').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.edit)openSession(b.dataset.edit);if(b.dataset.result)openResult(b.dataset.result);if(b.dataset.delete)void guarded(async()=>{const s=view().sessions.find(s=>s.id===b.dataset.delete);if(s&&confirm('Excluir este treino da agenda de todos? Os resultados também deixarão de aparecer na agenda.'))await enqueueMany([{kind:'delete',version:s.version,data:{id:s.id}}]);});};
+for(const id of ['planDialog','sessionDialog','resultDialog']){
+ const dialog=$(id),error=document.createElement('p');
+ error.dataset.error='';error.setAttribute('role','alert');
+ dialog.querySelector('form').prepend(error);
+ dialog.addEventListener('close',()=>{error.textContent='';});
+}
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>$(b.dataset.close).close());
 $('sessionForm').onsubmit=e=>{e.preventDefault();void guarded(async()=>{const id=$('sessionId').value||crypto.randomUUID();const data={id,group_id:group,training_date:$('trainingDate').value,period:$('periodInput').value,title:$('titleInput').value.trim(),description:$('descriptionInput').value.trim(),planned_km:numberOrNull($('plannedInput').value),state:$('stateInput').value,target_user_ids:Array.from($('targets').querySelectorAll('input:checked'),x=>x.value)};if(!data.target_user_ids.length)throw Error("Selecione pelo menos uma pessoa para o treino.");if(!data.title)throw Error('Informe o nome do treino.');await enqueueMany([{kind:formVersion?'update':'create',version:formVersion,data}]);$('sessionDialog').close();},e.submitter);};
 $('actualInput').oninput=$('durationInput').oninput=previewPace;
@@ -413,7 +428,14 @@ $('queuePanel').onclick=e=>{
  if(e.target.closest('#backupPending')){exportCloud();return;}
  const id=e.target.closest('[data-discard]')?.dataset.discard;if(id)void guarded(async()=>{if(!confirm('Descartar esta operação pendente? Exporte primeiro se quiser preservar o conteúdo. Operações posteriores dependentes poderão precisar de revisão.'))return;await editQueue(user.id,q=>q.filter(o=>o.id!==id));await refresh(true);render();});};
 $('exportLegacy').onclick=()=>guarded(exportLegacy);$('exportCloud').onclick=()=>guarded(exportCloud);$('migrate').onclick=()=>guarded(()=>importLegacy(read(LEGACY_KEY,null)),$('migrate'));$('importBtn').onclick=()=>$('importFile').click();$('importFile').onchange=e=>guarded(async()=>{const file=e.target.files[0];try{if(!file)return;if(file.size>2*1024*1024)throw Error('Arquivo maior que 2 MB.');await importLegacy(JSON.parse(await file.text()));}finally{e.target.value='';}});
-window.addEventListener('online',()=>guarded(async()=>{if(user&&!group)await handleSession((await client.auth.getSession()).data.session);else await refresh(true);}));window.addEventListener('offline',()=>{message('Sem internet — alterações ficam pendentes neste aparelho.');render();});
+window.addEventListener('online',()=>guarded(async()=>{
+ if(user&&!group){await handleSession((await client.auth.getSession()).data.session);return;}
+ const gen=generation;
+ await refresh(true);
+ // An offline start has the personal snapshot only. Revalidate administrative tools online.
+ if(user&&group&&gen===generation){await loadAdminPanel(gen);await stravaUI?.load();}
+}));
+window.addEventListener('offline',()=>{message('Sem internet — alterações ficam pendentes neste aparelho.');render();});
 window.addEventListener('storage',e=>{if(user&&e.key===queueKey(user.id)){render();void guarded(()=>refresh(true));}});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')void guarded(async()=>{await refresh(true);await stravaUI?.refreshAuto();});});setInterval(()=>{if(!document.hidden&&navigator.onLine)void guarded(async()=>{await refresh(true);await stravaUI?.refreshAuto();});},20000);
 
@@ -433,6 +455,6 @@ try{
  client.auth.onAuthStateChange((event,session)=>{setTimeout(()=>{if(event==='PASSWORD_RECOVERY'){generation++;user=session.user;group=null;showPanel('auth');setAuthMode('password');message('Defina sua nova senha.');}else if(authMode!=='password')void guarded(()=>handleSession(session));},0);});
  const {data,error}=await client.auth.getSession();if(error)throw error;
  if(needsPassword&&data.session){user=data.session.user;showPanel('auth');setAuthMode('password');message('Defina sua nova senha.');}else {setAuthMode('login');await handleSession(data.session);if(incoming.get('error'))message('Este link de acesso expirou ou já foi utilizado. Solicite um novo link em Esqueci a senha.',true);}
-}catch(e){setAuthMode('login');message(errorText(e),true);}
+}catch(e){if($('appPanel').hidden&&$('accessPanel').hidden)showPanel('auth');setAuthMode('login');message(errorText(e),true);}
 
 

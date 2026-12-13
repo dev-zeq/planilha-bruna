@@ -2,12 +2,12 @@
   "id": "./",
   "name": "Treinos | Agenda compartilhada",
   "short_name": "Treinos",
-  "description": "Agenda de treinos de Ezequiel, Bruna e Renato Cirino",
+  "description": "Agenda e evolução de corrida",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#090e14",
-  "theme_color": "#0d1722",
+  "background_color": "#0b1014",
+  "theme_color": "#0b1014",
   "lang": "pt-BR",
   "icons": [
     {

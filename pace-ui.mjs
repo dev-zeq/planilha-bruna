@@ -110,8 +110,8 @@ export function setupPace() {
  const table = run(() => {
   const rows = paceTable(parseTime($('tblFrom').value), parseTime($('tblTo').value), Number($('tblStep').value));
   $('tblResult').innerHTML = wrap(`<table class="pace-table"><thead><tr><th>Pace/km</th><th>400 m</th><th>Pace/mi</th><th>km/h</th><th>5 km</th><th>10 km</th></tr></thead><tbody>`
-   + rows.map(r => `<tr><th scope="row"><button type="button" class="pace-pick" data-pace-km="${esc(r.secPerKm)}" aria-label="Usar pace ${esc(formatTime(r.secPerKm))} por km na calculadora">${esc(formatTime(r.secPerKm))}</button></th>`
-    + `<td>${esc(formatTime(r.lap400, 1))}</td><td>${esc(formatTime(r.secPerMile))}</td><td>${esc(fixedNumber(r.kmh, 1))}</td><td>${esc(formatTime(r.t5k))}</td><td>${esc(formatTime(r.t10k))}</td></tr>`).join('')
+   + rows.map(r => `<tr><th scope="row" data-label="Pace/km"><button type="button" class="pace-pick" data-pace-km="${esc(r.secPerKm)}" aria-label="Usar pace ${esc(formatTime(r.secPerKm))} por km na calculadora">${esc(formatTime(r.secPerKm))}</button></th>`
+    + `<td data-label="400 m">${esc(formatTime(r.lap400, 1))}</td><td data-label="Pace/mi">${esc(formatTime(r.secPerMile))}</td><td data-label="km/h">${esc(fixedNumber(r.kmh, 1))}</td><td data-label="5 km">${esc(formatTime(r.t5k))}</td><td data-label="10 km">${esc(formatTime(r.t10k))}</td></tr>`).join('')
    + `</tbody></table>`);
  }, $('tblError'), $('tblResult'));
  for (const id of ['tblFrom', 'tblTo']) { $(id).oninput = () => table(false); $(id).onchange = () => table(true); }

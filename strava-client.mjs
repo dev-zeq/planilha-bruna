@@ -107,7 +107,7 @@ export function setupStrava({client,getUser,getSnapshot,refresh,oauthReturn=null
  // Sharing needs the athlete's own express consent; withdrawing it takes effect at once.
  $('stravaShare').onchange=()=>guarded(async()=>{
   const share=$('stravaShare').checked;
-  if(share&&!await confirmAction('Compartilhar com o grupo','Os outros atletas do grupo passarão a ver distância, tempo e pace dos treinos que você vincular do Strava, na sua planilha e no ranking. A lista de atividades continua privada. Você pode desligar quando quiser.'))return;
+  if(share&&!await confirmAction('Compartilhar com o grupo','Quem tem acesso à sua planilha poderá ver a distância, o tempo e o pace dos treinos que você vincular do Strava. A lista de atividades continua privada. Você pode desligar quando quiser.'))return;
   await setSharing(share);note(share?'Seus treinos do Strava agora aparecem para o grupo.':'Seus treinos do Strava voltaram a ficar privados.');
  });
  $('stravaSync').onclick=()=>guarded(async()=>{note('Sincronizando suas corridas dos últimos 7 dias…');const result=await invoke('sync');await load();note(`${result.imported} atividade(s) verificada(s). Atividades repetidas são atualizadas, sem duplicação.`);});
