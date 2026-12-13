@@ -90,6 +90,8 @@ function render(){
  if(!members.some(m=>m.user_id===viewing))viewing=user.id;
  const own=viewing===user.id,q=queue(user.id),v=view(),end=addDays(week,6),from=isoLocal(week),to=isoLocal(end),todayISO=isoLocal(new Date());
  $('accountName').textContent=members.find(m=>m.user_id===user.id)?.display_name||user.email;
+ $('viewingStudent').hidden=own;
+ $('viewingStudentName').textContent=own?'':'Planilha de '+(members.find(m=>m.user_id===viewing)?.display_name||'aluno');
  const people=[...members].sort((a,b)=>(b.user_id===user.id)-(a.user_id===user.id));
  setHTML($('filters'),people.map(m=>{const tone=Math.max(0,members.findIndex(x=>x.user_id===m.user_id))%4;return `<button data-filter="${esc(m.user_id)}" data-tone="${tone}" class="${viewing===m.user_id?'active':''}" aria-pressed="${viewing===m.user_id}"><span class="dot" aria-hidden="true"></span>${esc(m.display_name)}</button>`;}).join(''));
  $('period').textContent=weekLabel(week,end);
@@ -342,6 +344,7 @@ $('planForm').onsubmit=e=>{e.preventDefault();void guarded(async()=>{
  await enqueueMany(planOperations(planItems,group,targets,()=>crypto.randomUUID()));
  planItems=[];$('planDialog').close();
 },e.submitter);};$('prev').onclick=()=>{week.setDate(week.getDate()-7);render();};$('next').onclick=()=>{week.setDate(week.getDate()+7);render();};$('today').onclick=()=>{week=monday();scrollToToday=true;render();};
+$('returnOwn').onclick=()=>{viewing=user.id;render();};
 $('filters').onclick=e=>{const b=e.target.closest('[data-filter]');if(b){viewing=b.dataset.filter;render();}};
 setupPace();
 $('tabs').onclick=e=>{const b=e.target.closest('[data-tab]');if(b)setTab(b.dataset.tab);};
