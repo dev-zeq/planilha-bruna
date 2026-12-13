@@ -1,3 +1,10 @@
+## 2026-12-13 — Objetivo e próxima prova por atleta
+- Na branch feat/evolucao-alunos, cada aluno pode registrar um objetivo e uma próxima prova; administradores podem ver e editar os dados dos integrantes do grupo.
+- A tabela training_athlete_goals foi adicionada ao Supabase do projeto Treinos. As políticas limitam leitura/escrita ao próprio aluno ou administrador do grupo; a operação de salvar detecta edições concorrentes.
+- Testes: permissões em Postgres isolado e no banco do projeto com identidades fictícias, integralmente revertidas; testes de interface, verificações e CI aprovados no commit 9e645d06.
+- A funcionalidade exige internet para salvar e não entra na fila offline. Um objetivo e uma prova são armazenados por atleta; a interface mantém o texto em caso de conflito.
+- A interface ainda está na branch/PR #20; não foi publicada na main nem no GitHub Pages. Validar com contas reais antes da publicação.
+
 # Progresso do projeto — Planilha de Treinos
 
 Atualizado em: 2026-11-11
@@ -596,3 +603,10 @@ A cada alteração, atualizar: **data, arquivos/área alterados, mudanças reali
   - Opcional: hook de Auth "Before User Created" para recusar cadastros não autorizados (hoje a conta pode ser criada, mas fica sem acesso a nenhum dado até ser autorizada e confirmada).
   - Proteção contra senhas vazadas está desligada (recurso do plano Pro); senha mínima no servidor é 6 (o app exige 8).
   - Alunos podem criar os próprios treinos (somente para si), por decisão de projeto.
+
+
+## 2026-12-13 — Início da evolução e visão de alunos
+
+- Branch `feat/evolucao-alunos`, PR de rascunho #20. A aba de ranking passa a mostrar resumo por atleta aos administradores e evolução individual aos alunos, com filtros semana/mês/ano e abertura da planilha pela administração.
+- Resumo usa sessões e resultados visíveis pelas permissões existentes; resultados Strava não compartilhados podem não aparecer ao administrador. Não implementados histórico detalhado, objetivos e próximas provas; métricas e compartilhamento Strava dependem de revisão das regras de uso.
+- Testes automatizados e cenário de navegador passaram no commit `982e11f`. Sem mudanças de banco, sem publicação na main. Validar experiência real e acesso individual antes de integrar.
