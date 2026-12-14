@@ -2164,3 +2164,19 @@ legend { font-weight: 700; font-size: 12.5px; padding: 0; color: var(--text-2); 
  #tabWeek .week-actions { display:grid; grid-template-columns: 1fr 1fr; gap: 8px; }
  #tabWeek .week-actions button { min-width: 0; padding-inline: 8px; }
 }
+
+.app-header .brand { gap: 9px; }
+.brand-mark {
+  display: block;
+  width: 37px;
+  height: 24px;
+  flex: 0 0 auto;
+  color: var(--volt);
+}
+.app-header .brand h1 {
+  font-family: Manrope, var(--font-display);
+  font-size: clamp(1.3rem, 5.4vw, 1.6rem);
+  font-weight: 800;
+  letter-spacing: -.065em;
+  transform: skewX(-9deg);
+}
