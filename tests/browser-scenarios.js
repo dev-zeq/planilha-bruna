@@ -24,7 +24,7 @@ try{
  await login('a@example.invalid');await wait(statusSynced);
  // The status pill draws its dot in CSS, without text glyphs that could be mis-encoded.
  assert(!/â/.test(getComputedStyle($('syncState'),'::before').content)&&$('syncState').textContent==='Em dia','sync pill readable');
- $('new').click();assert($('sessionDialog').open,'new dialog');$('titleInput').value='<img src=x onerror=alert(1)>';$('trainingDate').value=new Date().toISOString().slice(0,10);$('plannedInput').value='10';for(const target of $('targets').querySelectorAll('input'))target.checked=true;submit('sessionForm');
+ $('new').click();assert($('sessionDialog').open,'new dialog');$('titleInput').value='<img src=x onerror=alert(1)>';$('trainingDate').value=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);$('plannedInput').value='10';for(const target of $('targets').querySelectorAll('input'))target.checked=true;submit('sessionForm');
  await wait(()=>state.sessions.length===1);await wait(statusSynced);
  assert(!document.querySelector('#days img'),'XSS title escaped');
  assert(!document.body.textContent.includes('Atrasado'),'a workout without a result is never called late');
@@ -49,7 +49,7 @@ try{
  document.querySelector('[data-edit]').click();$('titleInput').value='B updated';submit('sessionForm');await wait(()=>state.sessions[0].title==='B updated');await wait(statusSynced);
  $('logout').click();await wait(()=>!$('authPanel').hidden);await login('c@example.invalid');await wait(statusSynced);assert($('days').textContent.includes('B updated'),'C sees edit');assert(state.results.length===1,'C independent');
  // Simulated network failure: persist operation and send on retry.
- state.offline=true;$('new').click();$('titleInput').value='Offline pending';$('trainingDate').value=new Date().toISOString().slice(0,10);submit('sessionForm');await wait(()=>!$('queuePanel').hidden);assert(state.sessions.length===1,'offline not falsely confirmed');
+ state.offline=true;$('new').click();$('titleInput').value='Offline pending';$('trainingDate').value=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);submit('sessionForm');await wait(()=>!$('queuePanel').hidden);assert(state.sessions.length===1,'offline not falsely confirmed');
  state.offline=false;$('refresh').click();await wait(()=>state.sessions.length===2);await wait(statusSynced);
  // Concurrent edit: stale version must stop queue without overwriting.
  document.querySelector('[data-edit="'+state.sessions[0].id+'"]').click();state.sessions[0].version++;$('titleInput').value='Stale edit';submit('sessionForm');await wait(()=>Boolean(document.querySelector('[data-discard]')));assert(state.sessions[0].title==='B updated','conflict preserves remote edit');
@@ -115,6 +115,7 @@ try{
  assert(state.goals.find(g=>g.user_id==='b').goal==='Minha primeira meia','student edits own goal');
  document.querySelector('[data-goal-user="b"]').click();state.goals.find(g=>g.user_id==='b').version++;$('goalInput').value='Rascunho';submit('goalForm');await wait(()=>$('goalError').textContent.includes('outra sessão'));
  assert($('goalDialog').open&&$('goalInput').value==='Rascunho','conflict preserves unsaved edit');$('goalDialog').close();assert(!document.querySelector('[data-tab="strava"]').hidden,'Strava stays available on the official origin and local tests');}
+ await wait(()=>!document.getElementById('intro'));assert(!document.documentElement.classList.contains('intro-on'),'intro never blocks the app');
  const result=document.createElement('pre');result.id='smoke-result';result.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere';result.textContent='PASS: administrator student authorization and role-based tabs, invite password setup, login A/B/C, shared create/edit/delete, own completion, grouped warmup/main/cooldown, private Strava panel reset, manual sync and explicit CAS link, escaped HTML, persisted network failure, retry and CAS conflict';document.body.append(result);
 }catch(error){const result=document.createElement('pre');result.id='smoke-result';result.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere';result.textContent='FAIL: '+error.stack+'; STATUS: '+$('statusMessage').textContent;document.body.append(result);}
 

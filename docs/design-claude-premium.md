@@ -1,6 +1,6 @@
 # Proposta visual "pista à noite" (branch `design/claude-premium`)
 
-Versão 2.14.0. Só interface: banco, regras de acesso, sincronização, fila offline, Strava e login continuam iguais.
+Versão 2.15.0. Só interface: banco, regras de acesso, sincronização, fila offline, Strava e login continuam iguais.
 
 ## Direção visual
 
@@ -26,3 +26,12 @@ Versão 2.14.0. Só interface: banco, regras de acesso, sincronização, fila of
 ## Prévia com dados fictícios
 
 `preview.html` é gerado do `index.html` por `npm run preview:build` e troca o Supabase por `preview/demo-backend.js` (dados em memória, nada é salvo, Strava real desativado). Perfis: `?perfil=aluno` (Mariana, aluna) e `?perfil=admin` (Renato, treinador). O `index.html` de produção não carrega nada da prévia; `app.js` só desliga o service worker quando a prévia está ativa.
+
+## Abertura em vídeo (2.15.0)
+
+- `media/intro.mp4` (o vídeo enviado, 720×1280, H.264) aparece por cima do app ao abrir e some com um esmaecimento.
+- Toca só a parte animada (até ~2,9 s; o restante do arquivo é a logo parada), sempre sem som, uma vez por sessão.
+- Toque em qualquer lugar ou Esc/Enter pula. `?intro=0` desliga e `?intro=1` força, para testes.
+- Nunca trava o app: se o vídeo não começar em 1,6 s (rede lenta, sem internet, modo economia do iPhone), se der erro, ou se a pessoa preferir menos movimento ou economia de dados, o app aparece direto. Teto de 5 s.
+- O vídeo não entra no cache de instalação (2,3 MB); o navegador guarda no cache comum depois da primeira vez. Sem internet, a abertura é pulada.
+- No celular o vídeo cobre a tela; no computador fica inteiro, centralizado no mesmo fundo.

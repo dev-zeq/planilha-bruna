@@ -123,6 +123,34 @@ h1, h2, h3, p { margin: 0; }
 .sync:not(.ok):not(.warn):not(.bad)::before { animation: pulse 1.2s ease-in-out infinite; background: var(--accent); }
 @keyframes pulse { 50% { opacity: .3; } }
 
+/* ---------- Abertura em vídeo ---------- */
+.intro {
+  position: fixed; inset: 0; z-index: 1000; overflow: hidden;
+  background: #111; cursor: pointer; transition: opacity .45s ease, transform .45s ease;
+}
+.intro video {
+  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .25s ease;
+}
+.intro.playing video { opacity: 1; }
+.intro.leaving { opacity: 0; transform: scale(1.04); pointer-events: none; }
+.intro-skip {
+  position: absolute; left: 50%; transform: translateX(-50%);
+  bottom: calc(28px + env(safe-area-inset-bottom));
+  font-size: .78rem; letter-spacing: .04em; color: rgba(255,255,255,.45);
+  opacity: 0; transition: opacity .3s ease .6s; white-space: nowrap;
+}
+.intro.playing .intro-skip { opacity: 1; }
+html.intro-on, html.intro-on body { overflow: hidden; }
+/* Tela deitada (computador): o vídeo vertical fica inteiro, centralizado no mesmo fundo. */
+@media (orientation: landscape) {
+  .intro video {
+    object-fit: contain;
+    /* O vídeo ocupa 56,25vh de largura; as bordas da faixa somem no fundo. */
+    --edge: linear-gradient(90deg, transparent calc(50% - 28.2vh), #000 calc(50% - 19vh), #000 calc(50% + 19vh), transparent calc(50% + 28.2vh));
+    -webkit-mask-image: var(--edge); mask-image: var(--edge);
+  }
+}
+
 /* ---------- Aviso flutuante (status) ---------- */
 .status {
   position: fixed; z-index: 40; left: 50%; transform: translateX(-50%);

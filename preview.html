@@ -18,6 +18,11 @@
 <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
+<div id="intro" class="intro" aria-hidden="true">
+  <video data-src="./media/intro.mp4" muted playsinline preload="auto" disablepictureinpicture disableremoteplayback></video>
+  <span class="intro-skip">Toque para pular</span>
+</div>
+<script src="./intro.js"></script>
 <svg class="sprite" aria-hidden="true" focusable="false">
   <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></symbol>
   <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20h16M7 16v-4M12 16V7M17 16v-7"/></symbol>
@@ -335,7 +340,7 @@
         <input hidden type="file" id="importFile" accept="application/json,.json">
       </div>
     </div>
-    <footer>Agenda sincronizada com Supabase. Sem internet, as alterações ficam pendentes neste aparelho até o envio. Versão 2.14.0.</footer>
+    <footer>Agenda sincronizada com Supabase. Sem internet, as alterações ficam pendentes neste aparelho até o envio. Versão 2.15.0.</footer>
   </section>
 </section>
 
