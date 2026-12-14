@@ -114,6 +114,7 @@ try{
  assert(state.goals.find(g=>g.user_id==='b').goal==='Minha primeira meia','student edits own goal');
  document.querySelector('[data-goal-user="b"]').click();state.goals.find(g=>g.user_id==='b').version++;$('goalInput').value='Rascunho';submit('goalForm');await wait(()=>$('goalError').textContent.includes('outra sessão'));
  assert($('goalDialog').open&&$('goalInput').value==='Rascunho','conflict preserves unsaved edit');$('goalDialog').close();assert(!document.querySelector('[data-tab="strava"]').hidden,'Strava stays available on the official origin and local tests');}
+ await wait(()=>!document.getElementById('intro'));assert(!document.documentElement.classList.contains('intro-on'),'intro never blocks the app');
  const result=document.createElement('pre');result.id='smoke-result';result.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere';result.textContent='PASS: administrator student authorization and role-based tabs, invite password setup, login A/B/C, shared create/edit/delete, own completion, grouped warmup/main/cooldown, private Strava panel reset, manual sync and explicit CAS link, escaped HTML, persisted network failure, retry and CAS conflict';document.body.append(result);
 }catch(error){const result=document.createElement('pre');result.id='smoke-result';result.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere';result.textContent='FAIL: '+error.stack+'; STATUS: '+$('statusMessage').textContent;document.body.append(result);}
 

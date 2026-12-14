@@ -4,6 +4,8 @@ const output = 'test-results/previa/dist';
 await mkdir(output+'/assets', {recursive:true});
 const files = ['admin.mjs','core.mjs','evolution.mjs','icon.svg','icon-512.png','pace.mjs','pace-ui.mjs',
  'strava-client.mjs','strava-suggest.mjs','styles.css','assets/serra.webp','assets/manrope.woff2'];
+await mkdir(output+'/media', {recursive:true});
+files.push('intro.js','media/intro.mp4');
 for (const file of files) await copyFile(file, output+'/'+file);
 await copyFile('preview/demo-backend.js', output+'/demo.js');
 
