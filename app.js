@@ -11,7 +11,7 @@ const PUBLIC_KEY='sb_publishable_CVtGBZ41EnVTtVsD4yu-Ug_AdiK2J-l';
 const STRAVA_ORIGINS=['https://treinos.paceplus.app'];
 const stravaAvailable=STRAVA_ORIGINS.includes(location.origin)||['127.0.0.1','localhost'].includes(location.hostname);
 let goals=[],goalsAvailable=false,goalVersion=0,goalUser=null,studentQuery='';
-let isAdmin=false;let stravaUI=null;let client,user=null,group=null,members=[],base={sessions:[],results:[]},week=monday(),viewing=null,tab='week',rankRange='week',scrollToToday=false,syncing=false,refreshAgain=false,generation=0,refreshPromise=null,authMode='login',formVersion=0,resultVersion=0;
+let isAdmin=false;let stravaUI=null;let client,user=null,group=null,members=[],base={sessions:[],results:[]},week=monday(),viewing=null,tab='week',rankRange='week',syncing=false,refreshAgain=false,generation=0,refreshPromise=null,authMode='login',formVersion=0,resultVersion=0;
 const snapshotKey=uid=>`treinos:cloud:v2:${uid}`;
 const queueKey=uid=>`treinos:queue:v2:${uid}`;
 const read=(key,fallback)=>{const raw=localStorage.getItem(key);return raw===null?fallback:JSON.parse(raw);};
@@ -43,6 +43,7 @@ const weekdayLong=new Intl.DateTimeFormat('pt-BR',{weekday:'long'});
 const weekdayShort=new Intl.DateTimeFormat('pt-BR',{weekday:'short'});
 const monthLong=new Intl.DateTimeFormat('pt-BR',{month:'long'});
 const monthShort=new Intl.DateTimeFormat('pt-BR',{month:'short'});
+const searchKey=text=>text.normalize('NFD').replace(/\p{M}/gu,'').toLocaleLowerCase('pt-BR');
 const cap=text=>text.charAt(0).toUpperCase()+text.slice(1);
 const addDays=(date,n)=>{const d=new Date(date);d.setDate(d.getDate()+n);return d;};
 const fmtKm=value=>(Number(value)||0).toLocaleString('pt-BR',{maximumFractionDigits:2});
@@ -77,6 +78,44 @@ function updateSync(){
   :['Em dia','ok'];
  el.hidden=false;el.textContent=text;el.className='sync '+kind;
 }
+function workoutDirections(description){
+ const text=String(description||'').trim();
+ if(!text)return '';
+ const chars=Array.from(text);
+ if(chars.length<=180&&text.split('\n').length<=3)return `<p class="desc">${esc(text)}</p>`;
+ const teaser=chars.slice(0,160).join('').split('\n').slice(0,2).join(' ').trim();
+ return `<details class="workout-directions">
+  <summary><span class="directions-preview">${esc(teaser)}…</span><span class="directions-open">Ver orientação completa</span><span class="directions-close">Recolher orientação</span></summary>
+  <p class="desc">${esc(text)}</p>
+ </details>`;
+}
+
+function weeklyDistance(v, athleteId, now){
+ const current=monday(now);
+ const first=addDays(current,-49);
+ const today=isoLocal(now);
+ const buckets=Array.from({length:8},(_,i)=>({start:isoLocal(addDays(first,i*7)),km:0}));
+ const {latest}=summarizeAthlete({sessions:v.sessions,results:v.results,athleteId,viewerId:user.id,from:buckets[0].start,to:today,today});
+ for(const {session,result} of latest){
+  const km=Number(result.actual_km);
+  if(Number.isFinite(km)&&km>0)buckets.findLast(b=>b.start<=session.training_date).km+=km;
+ }
+ const max=Math.max(1,...buckets.map(b=>b.km));
+ const label=b=>b.start.slice(8,10)+'/'+b.start.slice(5,7);
+ const chartLabel=buckets.map(b=>label(b)+': '+fmtKm(b.km)+' km').join(', ');
+ return `<section class="volume-chart">
+  <h3>Volume de corrida</h3>
+  <p>Quilômetros registrados nas últimas 8 semanas</p>
+  <div class="volume-plot" role="img" aria-label="${esc(chartLabel)}">
+   ${buckets.map((b,i)=>`<div class="volume-week${i===7?' current':''}" aria-hidden="true">
+    <span class="volume-value">${esc(fmtKm(Math.round(b.km)))}</span>
+    <div class="volume-track"><i style="height:${Math.round(b.km/max*100)}%"></i></div>
+    <span>${i===7?'Atual':esc(label(b))}</span>
+   </div>`).join('')}
+  </div>
+ </section>`;
+}
+
 function sessionCard(s,result,own,stravaPrivate,todayISO){
  const done=result?.status==='done',state=sessionState(s,result,todayISO);
  const tag=s.pending?'Aguardando envio':SESSION_STATES[state];
@@ -105,7 +144,7 @@ function sessionCard(s,result,own,stravaPrivate,todayISO){
  else if(!own)outcome='<p class="result none">Sem registro visível</p>';
  if(result?.notes)outcome+=`<p class="notes">${esc(result.notes)}</p>`;
  const ctaSecondary=(result&&result.status!=='planned')||state==='planned'||state==='open'||state==='late';
- return `<article class="entry ${state}"><div class="head"><strong class="entry-title">${esc(s.title)}</strong>${tag?`<span class="tag${s.pending?' pending':' '+state}">${esc(tag)}</span>`:''}<details class="menu"><summary aria-label="Mais ações">⋯</summary><div><button class="secondary" data-edit="${s.id}">Editar</button><button class="danger" data-delete="${s.id}">Excluir</button></div></details></div>${chips?`<div class="meta">${chips}</div>`:''}${s.description?`<p class="desc">${esc(s.description)}</p>`:''}${outcome}${own?`<button class="full${ctaSecondary?' secondary':''}" data-result="${s.id}">${done?'Meu resultado':'Concluir treino'}</button>`:''}</article>`;
+ return `<article class="entry ${state}"><div class="head"><strong class="entry-title">${esc(s.title)}</strong>${tag?`<span class="tag${s.pending?' pending':' '+state}">${esc(tag)}</span>`:''}<details class="menu"><summary aria-label="Mais ações">⋯</summary><div><button class="secondary" data-edit="${s.id}">Editar</button><button class="danger" data-delete="${s.id}">Excluir</button></div></details></div>${chips?`<div class="meta">${chips}</div>`:''}${workoutDirections(s.description)}${outcome}${own?`<button class="full${ctaSecondary?' secondary':''}" data-result="${s.id}">${done?'Meu resultado':'Concluir treino'}</button>`:''}</article>`;
 }
 function render(){
  if(!user||!group)return;
@@ -128,6 +167,11 @@ function render(){
  const stravaPrivate=!members.find(m=>m.user_id===viewing)?.strava_shared_at;
  const done=sessions.filter(s=>resultOf(s)?.status==='done');
  const plannedTotal=sessions.reduce((sum,s)=>sum+(Number(s.planned_km)||0),0);
+ const nextRace=own&&goalsAvailable?goals.find(g=>g.user_id===user.id):null;
+ const race=nextRace?.race_date>=todayISO?countdownData(nextRace.race_date,todayISO):null;
+ $('weekRace').hidden=!race||!nextRace?.race_name;
+ $('weekRaceName').textContent=race?nextRace.race_name:'';
+ $('weekRaceTime').textContent=race?race.label:'';
  const pct=sessions.length?Math.round(done.length/sessions.length*100):0;
  $('summaryDone').textContent=sessions.length?`${done.length} de ${sessions.length} ${sessions.length===1?'feito':'feitos'}`:'Nenhum treino nesta semana';
  $('summaryKm').textContent=fmtKm(done.reduce((sum,s)=>sum+(Number(resultOf(s).actual_km)||0),0))+' km';
@@ -148,12 +192,14 @@ function render(){
  const emptyText=empty.length===7?'Nenhum treino nesta semana. Toque em um dia ou em Novo treino para planejar.'
   :empty.length?cap(empty.length>1?empty.slice(0,-1).join(', ')+' e '+empty.at(-1):empty[0])+' sem treino'
   :'';
- setHTML($('days'),days.filter(d=>d.rows.length).map(d=>`<section class="day${d.iso===todayISO?' is-today':''}" id="day-${d.iso}"><h2><span class="day-num">${String(d.date.getDate()).padStart(2,'0')}</span>${d.iso===todayISO?'<span class="day-today">Hoje</span>':''}<span class="day-name">${esc(cap(d.name))}</span><span class="day-count">${d.rows.length} ${d.rows.length===1?'treino':'treinos'}</span></h2>${d.rows.map(s=>sessionCard(s,resultOf(s),own,stravaPrivate,todayISO)).join('')}</section>`).join('')+(emptyText?`<p class="empty-days">${esc(emptyText)}</p>`:''));
- if(scrollToToday){
-  scrollToToday=false;
-  const first=days.find(d=>d.rows.length);
-  if(first&&first.iso!==todayISO)document.getElementById('day-'+todayISO)?.scrollIntoView({block:'start'});
- }
+ const scheduled=days.filter(d=>d.rows.length);
+ const isCurrentWeek=from<=todayISO&&todayISO<=to;
+ const upcoming=isCurrentWeek?scheduled.filter(d=>d.iso>=todayISO):scheduled;
+ const past=isCurrentWeek?scheduled.filter(d=>d.iso<todayISO):[];
+ const renderDay=d=>`<section class="day${d.iso===todayISO?' is-today':''}" id="day-${d.iso}"><h2><span class="day-num">${String(d.date.getDate()).padStart(2,'0')}</span>${d.iso===todayISO?'<span class="day-today">Hoje</span>':''}<span class="day-name">${esc(cap(d.name))}</span><span class="day-count">${d.rows.length} ${d.rows.length===1?'treino':'treinos'}</span></h2>${d.rows.map(s=>sessionCard(s,resultOf(s),own,stravaPrivate,todayISO)).join('')}</section>`;
+ setHTML($('days'),upcoming.map(renderDay).join('')+
+  (past.length?`<h2 class="past-days-title">Dias anteriores</h2>${past.map(renderDay).join('')}`:'')+
+  (emptyText?`<p class="empty-days">${esc(emptyText)}</p>`:''));
  $('queuePanel').hidden=!q.length;
  setHTML($('queuePanel'),`<strong>${q.length} operação(ões) pendente(s) neste aparelho</strong><p>Os dados abaixo ainda precisam ser confirmados pelo servidor.</p>${q.some(o=>o.error)?'<p>Uma operação parou a fila. Exporte as pendências antes de descartá-la. Depois revise o treino atualizado.</p>':''}<ul>${q.filter(o=>o.error).map(o=>`<li>${esc(o.body.data.title||o.body.kind)}: ${esc(o.error)} <button class="danger small" data-discard="${o.id}">Descartar esta operação</button></li>`).join('')}</ul><div class="actions"><button id="sendPending">Tentar enviar</button><button class="secondary" id="backupPending">Exportar pendências</button></div>`);
  if(tab==='rank')renderRank();
@@ -169,12 +215,13 @@ function renderRank(){
  $('rankLabel').textContent=label;
  const searchWrap=$('studentSearchWrap');
  if(searchWrap)searchWrap.hidden=!isAdmin||members.length<=1;
- const query=isAdmin?studentQuery.trim().toLowerCase():'';
+ const query=isAdmin?searchKey(studentQuery.trim()):'';
  const dateLabel=iso=>iso.slice(8,10)+'/'+iso.slice(5,7)+'/'+iso.slice(0,4);
+ $('manageAthletes').hidden=!isAdmin;
  const allRows=(isAdmin?members:members.filter(m=>m.user_id===user.id)).map(m=>({
   m,...summarizeAthlete({sessions:v.sessions,results:v.results,athleteId:m.user_id,viewerId:user.id,from,to,today:todayISO})
  })).sort((a,b)=>a.m.display_name.localeCompare(b.m.display_name));
- const rows=query?allRows.filter(x=>x.m.display_name.toLowerCase().includes(query)):allRows;
+ const rows=query?allRows.filter(x=>searchKey(x.m.display_name).includes(query)):allRows;
  if($('rankCount')){$('rankCount').hidden=!isAdmin;$('rankCount').textContent=isAdmin?`${rows.length} de ${allRows.length} ${allRows.length===1?'aluno':'alunos'}`:'';}
  $('rankList').classList.toggle('is-admin',isAdmin);
  if(!rows.length){
@@ -203,7 +250,21 @@ function renderRank(){
     if(result.pending)tags.push('envio pendente');
     return `<div class="evo-history-row"><span class="evo-history-date">${esc(dateLabel(session.training_date).slice(0,5))}</span><div class="evo-history-main"><span class="evo-history-title">${esc(session.title)}</span>${tags.length?`<small>${esc(tags.join(' · '))}</small>`:''}</div>${nums.length?`<span class="evo-history-metrics">${esc(nums.join(' · '))}</span>`:''}</div>`;
    }).join('')}</div>`:'<p class="hint evo-history-empty">Nenhum treino concluído com resultado disponível neste período.</p>'}</div>`:'';
-   return `<li class="note evo-card">${head}${kpis}${bar}${goalBox}${actions}${history}</li>`;
+   const chart=weeklyDistance(v,m.user_id,now);
+   if(!isAdmin)return `<li class="note evo-card">${head}${kpis}${bar}${chart}${goalBox}${actions}${history}</li>`;
+   const compact=`<dl class="athlete-stats">
+    <div><dt>Concluídos</dt><dd>${done}/${total}</dd></div>
+    <div><dt>Distância</dt><dd>${esc(fmtKm(distance))} km</dd></div>
+    <div><dt>Sem resultado visível</dt><dd>${noVisibleResult}</dd></div>
+   </dl>`;
+   const raceLine=goal?.race_name?`<p class="athlete-race">${esc(goal.race_name)}${countdown?` <span>· ${esc(countdown.label)}</span>`:''}</p>`:'';
+   const openPlan=`<button type="button" class="evo-open-btn" data-evo-user="${esc(m.user_id)}">${own?'Minha planilha':'Ver planilha'}</button>`;
+   const editGoal=goalsAvailable?`<button type="button" class="secondary" data-goal-user="${esc(m.user_id)}">Editar objetivo e prova</button>`:'';
+   return `<li class="note evo-card athlete-card">${head}${compact}${raceLine}${openPlan}
+    <details class="athlete-details"><summary>Acompanhamento e objetivo</summary>
+     ${chart}${goalBox}${editGoal}${history}
+    </details>
+   </li>`;
   }).join(''));
  }
  $('evolutionHint').textContent=isAdmin?'Treinos sem resultado visível não são necessariamente treinos perdidos. Resultados do Strava de outros alunos não entram neste resumo.':'O histórico mostra até oito treinos concluídos no período. O pace médio usa apenas os registros com tempo e distância.';
@@ -295,7 +356,7 @@ async function handleSession(session){
  const uid=session?.user?.id;
  if(uid===user?.id&&group)return;
  $('adminPanel').hidden=true;$('adminStudents').replaceChildren();
- generation++;goals=[];goalsAvailable=false;goalUser=null;stravaUI?.reset();applyRole(false);const previousRefresh=refreshPromise;user=session?.user||null;group=null;members=[];base={sessions:[],results:[]};viewing=null;scrollToToday=true;setTab('week');
+ generation++;goals=[];goalsAvailable=false;goalUser=null;stravaUI?.reset();applyRole(false);const previousRefresh=refreshPromise;user=session?.user||null;group=null;members=[];base={sessions:[],results:[]};viewing=null;setTab('week');
  setHTML($('days'),'');setHTML($('queuePanel'),'');updateSync();$('email').value='';$('password').value='';
  if(!user){showPanel('auth');message('Entre para acessar a agenda compartilhada.');return;}
  const gen=generation;
@@ -314,6 +375,7 @@ async function handleSession(session){
 function applyRole(admin){
  isAdmin=admin;
  $('rankTabLabel').textContent=admin?'Alunos':'Evolução';
+ $('evolutionHeading').textContent=admin?'Alunos':'Minha evolução';
  $('backupNote').hidden=!admin;
  if($('accountRoleBadge')){$('accountRoleBadge').textContent=admin?'Administrador':'Atleta';$('accountRoleBadge').classList.toggle('is-admin',admin);}
  if(!admin&&$('studentSearch')){$('studentSearch').value='';studentQuery='';}
@@ -416,7 +478,7 @@ $('planForm').onsubmit=e=>{e.preventDefault();void guarded(async()=>{
  const targets=Array.from($('planTargets').querySelectorAll('input:checked'),x=>x.value);
  await enqueueMany(planOperations(planItems,group,targets,()=>crypto.randomUUID()));
  planItems=[];$('planDialog').close();
-},e.submitter);};$('prev').onclick=()=>{week.setDate(week.getDate()-7);render();};$('next').onclick=()=>{week.setDate(week.getDate()+7);render();};$('today').onclick=()=>{week=monday();scrollToToday=true;render();};
+},e.submitter);};$('prev').onclick=()=>{week.setDate(week.getDate()-7);render();};$('next').onclick=()=>{week.setDate(week.getDate()+7);render();};$('today').onclick=()=>{week=monday();render();};
 $('returnOwn').onclick=()=>{viewing=user.id;render();};
 $('filters').onclick=e=>{const b=e.target.closest('[data-filter]');if(b){viewing=b.dataset.filter;render();}};
 setupPace();
@@ -455,6 +517,12 @@ $('goalForm').onsubmit=async e=>{
  }catch(error){if(gen===generation)$('goalError').textContent=errorText(error);}
  finally{if(button)button.disabled=false;}
 };
+$('manageAthletes').onclick=()=>{
+ if(!isAdmin)return;
+ setTab('account');
+ $('adminPanel').scrollIntoView({block:'start'});
+};
+$('weekRace').onclick=()=>setTab('rank');
 $('rankPeriod').onclick=e=>{const b=e.target.closest('[data-rank]');if(b){rankRange=b.dataset.rank;renderRank();}};
 if($('studentSearch'))$('studentSearch').oninput=e=>{studentQuery=e.target.value;renderRank();};
 // A day with workouts scrolls into view; an empty day starts a new workout on that date.

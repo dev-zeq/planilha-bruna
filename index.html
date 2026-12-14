@@ -102,6 +102,19 @@
     </div>
 
     <div class="week-hero">
+      <section class="summary" aria-label="Resumo da semana">
+        <div class="summary-art" aria-hidden="true"></div>
+        <div class="summary-top">
+          <span class="summary-kicker">Distância na semana</span>
+          <span id="summarySub" class="summary-sub"></span>
+        </div>
+        <div class="summary-text">
+          <span id="summaryDone"></span>
+          <span id="summaryKm"></span>
+        </div>
+        <div class="progress"><div id="summaryBar"></div></div>
+      </section>
+
       <div class="week-calendar">
         <div class="weekbar">
           <button class="icon secondary" id="prev" aria-label="Semana anterior">‹</button>
@@ -111,29 +124,24 @@
         </div>
         <div class="strip" id="strip"></div>
       </div>
-
-      <div class="summary">
-        <div class="summary-top">
-          <span class="summary-kicker">Resumo da semana</span>
-          <span id="summarySub" class="summary-sub"></span>
-        </div>
-        <div class="summary-text">
-          <span id="summaryDone"></span>
-          <span id="summaryKm"></span>
-        </div>
-        <div class="progress"><div id="summaryBar"></div></div>
-      </div>
     </div>
 
     <div id="queuePanel" class="queue" hidden></div>
-    <main id="days"></main>
+    <button type="button" id="weekRace" class="week-race secondary" hidden>
+      <span>Próxima prova<strong id="weekRaceName"></strong></span><span id="weekRaceTime"></span>
+    </button>
     <div class="week-actions">
       <button id="new" class="full">+ Novo treino</button>
       <button id="pastePlan" class="secondary full">Colar plano</button>
     </div>
+    <main id="days"></main>
   </section>
 
   <section id="tabRank" hidden>
+    <div class="athletes-heading">
+      <h2><span id="evolutionHeading">Minha evolução</span></h2>
+      <button type="button" id="manageAthletes" class="secondary" hidden>Gerenciar</button>
+    </div>
     <div class="rank-toolbar">
       <div class="segmented" id="rankPeriod" aria-label="Período da evolução">
         <button data-rank="week">Semana</button>
@@ -146,7 +154,7 @@
       </div>
     </div>
     <div class="section-head">
-      <h2 class="section-title" id="rankLabel"></h2>
+      <p class="section-title" id="rankLabel"></p>
       <span id="rankCount" class="section-badge" hidden></span>
     </div>
     <ul id="rankList" class="rank"></ul>
@@ -326,7 +334,7 @@
       <button id="installBtn" hidden>Instalar aplicativo</button>
     </div>
 
-    <footer>Agenda sincronizada com Supabase. Sem internet, as alterações ficam pendentes neste aparelho até o envio. Versão 2.15.0.</footer>
+    <footer>Agenda sincronizada com Supabase. Sem internet, as alterações ficam pendentes neste aparelho até o envio. Versão 2.16.0.</footer>
   </section>
 </section>
 

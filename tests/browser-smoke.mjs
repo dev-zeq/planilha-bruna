@@ -13,7 +13,7 @@ const server=http.createServer(async(req,res)=>{
   if(!file.startsWith(root+path.sep)){res.writeHead(403);res.end();return;}
   let text=await fs.readFile(file);
   if(name==='/')text=Buffer.from(text.toString().replace('<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.81.1/dist/umd/supabase.js" defer></script>','<script src="/tests/mock-supabase.js"></script>').replace('</body>','<script type="module" src="/tests/browser-scenarios.js"></script></body>'));
-  res.setHeader('Content-Type',name==='/'?'text/html':/\.(mjs|js)$/.test(name)?'text/javascript':name.endsWith('.css')?'text/css':name.endsWith('.svg')?'image/svg+xml':name.endsWith('.png')?'image/png':'application/json');res.end(text);
+  res.setHeader('Content-Type',name==='/'?'text/html':/\.(mjs|js)$/.test(name)?'text/javascript':name.endsWith('.css')?'text/css':name.endsWith('.svg')?'image/svg+xml':name.endsWith('.png')?'image/png':name.endsWith('.webp')?'image/webp':name.endsWith('.woff2')?'font/woff2':'application/json');res.end(text);
  }catch{res.writeHead(404);res.end();}
 });
 await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));

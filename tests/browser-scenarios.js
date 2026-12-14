@@ -1,3 +1,4 @@
+import {isoLocal} from '../core.mjs';
 const $=id=>document.getElementById(id),state=window.testBackend;
 const wait=async predicate=>{for(let i=0;i<500;i++){if(predicate())return;await new Promise(r=>setTimeout(r,10));}throw Error('Timeout waiting for UI');};
 const assert=(value,text)=>{if(!value)throw Error(text);};
@@ -22,7 +23,7 @@ try{
  if(state.invitation){await wait(()=>$('authTitle').textContent==='Definir nova senha');assert($('appPanel').hidden,'invite waits for password');$('password').value='test-only-new-password';submit('authForm');await wait(()=>!$('appPanel').hidden);assert(state.passwordSet,'invitation password saved');await wait(()=>document.querySelectorAll('[data-filter]').length===3);$('logout').click();await wait(()=>!$('authPanel').hidden);}
  await wait(()=>$('statusMessage').textContent.includes('Entre para'));
  await login('a@example.invalid');await wait(statusSynced);
- $('new').click();assert($('sessionDialog').open,'new dialog');$('titleInput').value='<img src=x onerror=alert(1)>';$('trainingDate').value=new Date().toISOString().slice(0,10);$('plannedInput').value='10';for(const target of $('targets').querySelectorAll('input'))target.checked=true;submit('sessionForm');
+ $('new').click();assert($('sessionDialog').open,'new dialog');$('titleInput').value='<img src=x onerror=alert(1)>';$('trainingDate').value=isoLocal(new Date());$('plannedInput').value='10';for(const target of $('targets').querySelectorAll('input'))target.checked=true;submit('sessionForm');
  await wait(()=>state.sessions.length===1);await wait(statusSynced);
  assert(!document.querySelector('#days img'),'XSS title escaped');
  document.querySelector('[data-result]').click();$('actualInput').value='10';$('durationInput').value='00:40:00';submit('resultForm');await wait(()=>state.results.length===1);await wait(statusSynced);
@@ -46,7 +47,7 @@ try{
  document.querySelector('[data-edit]').click();$('titleInput').value='B updated';submit('sessionForm');await wait(()=>state.sessions[0].title==='B updated');await wait(statusSynced);
  $('logout').click();await wait(()=>!$('authPanel').hidden);await login('c@example.invalid');await wait(statusSynced);assert($('days').textContent.includes('B updated'),'C sees edit');assert(state.results.length===1,'C independent');
  // Simulated network failure: persist operation and send on retry.
- state.offline=true;$('new').click();$('titleInput').value='Offline pending';$('trainingDate').value=new Date().toISOString().slice(0,10);submit('sessionForm');await wait(()=>!$('queuePanel').hidden);assert(state.sessions.length===1,'offline not falsely confirmed');
+ state.offline=true;$('new').click();$('titleInput').value='Offline pending';$('trainingDate').value=isoLocal(new Date());submit('sessionForm');await wait(()=>!$('queuePanel').hidden);assert(state.sessions.length===1,'offline not falsely confirmed');
  state.offline=false;$('refresh').click();await wait(()=>state.sessions.length===2);await wait(statusSynced);
  // Concurrent edit: stale version must stop queue without overwriting.
  document.querySelector('[data-edit="'+state.sessions[0].id+'"]').click();state.sessions[0].version++;$('titleInput').value='Stale edit';submit('sessionForm');await wait(()=>Boolean(document.querySelector('[data-discard]')));assert(state.sessions[0].title==='B updated','conflict preserves remote edit');
@@ -100,12 +101,13 @@ try{
  // Administrators get the student tools; ordinary accounts get none of them.
  {$('logout').click();await wait(()=>!$('authPanel').hidden);state.admin=true;await login('a@example.invalid');await wait(statusSynced);
  document.querySelector('[data-tab="account"]').click();await wait(()=>!$('adminPanel').hidden);assert(!document.querySelector('[data-tab="rank"]').hidden&&$('rankTabLabel').textContent==='Alunos'&&!$('backupNote').hidden,'admin sees students and backups');document.querySelector('[data-tab="rank"]').click();assert($('rankList').textContent.includes('Bruna')&&$('rankList').querySelector('[data-evo-user]'),'admin sees student list and controls');
- assert($('rankList').textContent.includes('sem resultado visível')&&$('evolutionHint').textContent.includes('não são necessariamente'),'admin sees correctly qualified missing results');checkEvolutionLayout();
+ assert($('rankList').textContent.toLowerCase().includes('sem resultado visível')&&$('evolutionHint').textContent.includes('não são necessariamente'),'admin sees correctly qualified missing results');checkEvolutionLayout();
  document.querySelector('[data-goal-user="b"]').click();$('goalInput').value='Correr meia maratona';$('raceInput').value='Prova & Sol';$('raceDateInput').value='2027-03-21';submit('goalForm');await wait(()=>!$('goalDialog').open);
  assert(state.goals.some(g=>g.user_id==='b'&&g.goal==='Correr meia maratona'&&g.race_name==='Prova & Sol'),'admin saves student goal');
  assert($('rankList').textContent.includes('Correr meia maratona')&&$('rankList').textContent.includes('Prova & Sol'),'admin sees goal and race');
  $('studentName').value='Aluna Teste';$('studentEmail').value='Aluna.Teste@Example.invalid';submit('studentForm');await wait(()=>state.authorized.length===1);assert(state.authorized[0].p_email==='aluna.teste@example.invalid'&&state.authorized[0].p_name==='Aluna Teste','student authorization is normalised');await wait(()=>$('adminStudents').textContent.includes('Aluna Teste — aguardando cadastro'));
  $('logout').click();await wait(()=>!$('authPanel').hidden);state.admin=false;await login('b@example.invalid');await wait(statusSynced);assert($('adminPanel').hidden&&!document.querySelector('[data-tab="rank"]').hidden&&$('rankTabLabel').textContent==='Evolução'&&$('backupNote').hidden,'ordinary account has individual evolution without admin tools');document.querySelector('[data-tab="rank"]').click();assert($('rankList').textContent.includes('Minha evolução')&&!$('rankList').querySelector('[data-evo-user]'),'student sees only own evolution');
+ assert($('rankList').querySelectorAll('.volume-week').length===8,'student sees eight weeks of progress');
  assert($('rankList').textContent.includes('Histórico no período')&&$('rankList').querySelectorAll('li').length===1,'student sees individual history only');checkEvolutionLayout();
  assert($('rankList').textContent.includes('Correr meia maratona')&&$('rankList').textContent.includes('Prova & Sol'),'student sees own goal');
  document.querySelector('[data-goal-user="b"]').click();$('goalInput').value='Minha primeira meia';submit('goalForm');await wait(()=>!$('goalDialog').open);

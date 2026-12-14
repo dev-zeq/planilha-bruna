@@ -1,3 +1,4 @@
+@font-face { font-family: Manrope; src: url("./assets/manrope.woff2") format("woff2"); font-weight: 200 800; font-display: swap; }
 :root {
   /* ========================================================================
      CARBON VELOCITY — High-Contrast Athletic Editorial System
@@ -20,7 +21,7 @@
   --text: #f5f7fa;
   --text-2: #a0a7b5;
   --text-3: #6b7280;
-  --font-ui: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --font-ui: Manrope, -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
   --font-display: "Space Grotesk", "Segoe UI Variable Display", "SF Pro Display", Inter, system-ui, sans-serif;
 
   /* Signature Electric Volt Lime */
@@ -2047,4 +2048,119 @@ legend { font-weight: 700; font-size: 12.5px; padding: 0; color: var(--text-2); 
 
   /* Strava & Account */
   #tabStrava, #tabAccount { max-width: 780px; }
+}
+/* Agenda and performance */
+#tabWeek .week-hero {
+  align-items: stretch;
+  gap: 14px;
+}
+#tabWeek .summary {
+  isolation: isolate;
+  min-height: 184px;
+  justify-content: end;
+  padding: 22px;
+  background: #0b100a;
+  border-color: #405024;
+}
+.summary-art {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: url('./assets/serra.webp') 70% center / cover no-repeat;
+  filter: hue-rotate(-85deg) saturate(.8);
+  opacity: .92;
+}
+#tabWeek .summary::after {
+  inset: 0;
+  z-index: -1;
+  width: auto;
+  height: auto;
+  border-radius: 0;
+  background: linear-gradient(90deg,#0a100b 2%,#0a100be8 31%,#0a100b4d 66%,transparent 100%),
+              linear-gradient(0deg,#090d09c7,transparent 75%);
+}
+#tabWeek .summary-top {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  column-gap: 14px;
+}
+#tabWeek .summary-kicker { color: #e3edcf; }
+#tabWeek .summary-sub { color: #c3d19e; }
+#tabWeek .summary-text {
+  flex-direction: column-reverse;
+  align-items: flex-start;
+  gap: 7px;
+}
+#tabWeek #summaryKm {
+  font-size: clamp(36px,8vw,57px);
+  line-height: 1;
+  letter-spacing: -.065em;
+}
+#tabWeek .summary .progress { width: min(100%, 245px); }
+.week-race:not([hidden]) {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 15px;
+  margin-top: 14px;
+  text-align: left;
+  border-left: 3px solid var(--volt);
+}
+.week-race > span:first-child { display: grid; gap: 2px; color: var(--text-2); font-size: .75rem; }
+.week-race strong { font-size: .96rem; color: var(--text); overflow-wrap: anywhere; }
+#weekRaceTime { color: var(--volt); flex-shrink: 0; }
+#tabWeek .week-actions { margin: 14px 0 22px; }
+.past-days-title {
+  margin: 24px 0 8px;
+  padding-top: 10px;
+  font-size: .78rem;
+  text-transform: uppercase;
+  letter-spacing: .1em;
+  color: var(--text-2);
+  border-top: 1px solid var(--line);
+}
+.workout-directions { min-width: 0; overflow-wrap: anywhere; }
+.workout-directions summary { cursor: pointer; display: block; list-style: none; }
+.workout-directions summary::-webkit-details-marker { display: none; }
+.directions-preview, .directions-open, .directions-close { display: block; }
+.directions-preview { color: var(--text-2); font-size: .93rem; line-height: 1.55; }
+.directions-open, .directions-close { color: var(--volt); font-weight: 700; padding: 10px 0; font-size: .86rem; }
+.directions-close, .workout-directions[open] .directions-open,
+.workout-directions[open] .directions-preview { display: none; }
+.workout-directions[open] .directions-close { display: block; }
+.workout-directions .desc { white-space: pre-wrap; }
+
+/* Individual progress and compact coach list */
+.athletes-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 4px 0 13px; }
+.athletes-heading h2 { margin: 0; font: 800 clamp(1.4rem,4vw,2rem)/1.15 var(--font-display); letter-spacing: -.04em; }
+.athlete-stats { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px; margin: 0; }
+.athlete-stats > div { padding: 8px 0; border-top: 1px solid var(--line); }
+.athlete-stats dt { font-size: .75rem; line-height: 1.25; color: var(--text-2); }
+.athlete-stats dd { margin: 4px 0 0; font-weight: 750; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.athlete-card .athlete-race { margin: 0; overflow-wrap: anywhere; }
+.athlete-race span { color: var(--volt); }
+.athlete-details { min-width: 0; }
+.athlete-details summary { padding: 11px 0; cursor: pointer; font-size: .87rem; color: var(--text-2); font-weight: 700; }
+.athlete-details[open] > :not(summary) { margin-bottom: 10px; }
+.volume-chart { min-width: 0; border: 1px solid var(--line-strong); border-radius: 14px; padding: 12px; background: #0d1013; }
+.volume-chart h3 { margin: 0; font-size: 1rem; }
+.volume-chart p { margin: 3px 0 12px; font-size: .79rem; color: var(--text-2); }
+.volume-plot { display:grid; grid-template-columns:repeat(8,minmax(0,1fr)); gap: clamp(3px,1vw,8px); font-variant-numeric:tabular-nums; }
+.volume-week { min-width: 0; display: grid; grid-template-rows: auto 70px auto; text-align:center; gap:5px; font-size:clamp(.57rem,2.4vw,.72rem); color:var(--text-2); }
+.volume-value { font-weight: 750; color: var(--text); }
+.volume-track { position:relative; background:#20252b; border-radius:5px 5px 2px 2px; overflow:hidden; }
+.volume-track i { position:absolute; inset:auto 0 0; background:linear-gradient(0deg,#526f18,#9ed928); }
+.volume-week.current { color:var(--volt); font-weight: 750; }
+.volume-week.current i { background:var(--volt); }
+@media (min-width: 820px) {
+ #tabWeek .week-hero { grid-template-columns: minmax(0,1.35fr) minmax(0,1fr); }
+ #tabWeek .week-calendar { align-self: center; }
+}
+
+
+@media (max-width: 819px) {
+ #tabWeek .week-actions { display:grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+ #tabWeek .week-actions button { min-width: 0; padding-inline: 8px; }
 }
