@@ -49,14 +49,14 @@ const fmtKm=value=>(Number(value)||0).toLocaleString('pt-BR',{maximumFractionDig
 const periodOrder=p=>{const i=PERIODS.indexOf(p);return i<0?PERIODS.length:i;};
 const initials=name=>{const parts=String(name||'').trim().split(/\s+/).filter(Boolean);if(!parts.length)return '?';return (parts.length>1?parts[0][0]+parts[parts.length-1][0]:parts[0].slice(0,2)).toUpperCase();};
 const toneOf=uid=>Math.max(0,members.findIndex(x=>x.user_id===uid))%4;
-function countdownLabel(iso,todayISO){
- if(!iso)return '';
+function countdownData(iso,todayISO){
+ if(!iso)return null;
  const a=new Date(todayISO+'T12:00:00'),b=new Date(iso+'T12:00:00');
  const diff=Math.round((b-a)/86400000);
- if(diff>1)return `Faltam ${diff} dias`;
- if(diff===1)return 'É amanhã';
- if(diff===0)return 'É hoje';
- return 'Data passada';
+ if(diff>1)return {num:String(diff),unit:'dias',label:`Faltam ${diff} dias`,soon:diff<=21};
+ if(diff===1)return {num:'1',unit:'dia',label:'É amanhã',soon:true};
+ if(diff===0)return {num:'0',unit:'hoje',label:'Dia da prova',soon:true};
+ return {num:'✓',unit:'passou',label:'Data passada',soon:false};
 }
 // Skip DOM writes when nothing changed, so the 20 s poll never closes an open menu.
 const htmlCache=new WeakMap();
@@ -148,7 +148,7 @@ function render(){
  const emptyText=empty.length===7?'Nenhum treino nesta semana. Toque em um dia ou em Novo treino para planejar.'
   :empty.length?cap(empty.length>1?empty.slice(0,-1).join(', ')+' e '+empty.at(-1):empty[0])+' sem treino'
   :'';
- setHTML($('days'),days.filter(d=>d.rows.length).map(d=>`<section class="day${d.iso===todayISO?' is-today':''}" id="day-${d.iso}"><h2>${d.iso===todayISO?'<span class="day-today">Hoje</span> ':''}<span class="day-name">${esc(d.iso===todayISO?d.name:cap(d.name))} ${d.date.getDate()}</span><span class="day-count">${d.rows.length}</span></h2>${d.rows.map(s=>sessionCard(s,resultOf(s),own,stravaPrivate,todayISO)).join('')}</section>`).join('')+(emptyText?`<p class="empty-days">${esc(emptyText)}</p>`:''));
+ setHTML($('days'),days.filter(d=>d.rows.length).map(d=>`<section class="day${d.iso===todayISO?' is-today':''}" id="day-${d.iso}"><h2><span class="day-num">${String(d.date.getDate()).padStart(2,'0')}</span>${d.iso===todayISO?'<span class="day-today">Hoje</span>':''}<span class="day-name">${esc(cap(d.name))}</span><span class="day-count">${d.rows.length} ${d.rows.length===1?'treino':'treinos'}</span></h2>${d.rows.map(s=>sessionCard(s,resultOf(s),own,stravaPrivate,todayISO)).join('')}</section>`).join('')+(emptyText?`<p class="empty-days">${esc(emptyText)}</p>`:''));
  if(scrollToToday){
   scrollToToday=false;
   const first=days.find(d=>d.rows.length);
@@ -185,12 +185,12 @@ function renderRank(){
    const pct=total?Math.round(done/total*100):0;
    const last=latest.length?dateLabel(latest[0].session.training_date):'sem registro no período';
    const goal=goals.find(g=>g.user_id===m.user_id);
-   const countdown=goal?.race_date?countdownLabel(goal.race_date,todayISO):'';
+   const countdown=goal?.race_date?countdownData(goal.race_date,todayISO):null;
    const head=`<div class="evo-head"><div class="evo-identity"><span class="avatar md" data-tone="${toneOf(m.user_id)}" aria-hidden="true">${esc(initials(m.display_name))}</span><div class="evo-title-wrap"><div class="evo-title-row"><strong>${esc(isAdmin?m.display_name:'Minha evolução')}</strong>${isAdmin&&own?'<span class="me-tag">Você</span>':''}</div>${isAdmin?`<span class="evo-sub">Último registro: ${esc(last)}</span>`:`<span class="evo-sub">${esc(m.display_name)}</span>`}</div></div>${total?`<span class="evo-pct">${pct}%</span>`:''}</div>`;
-   const kpis=`<div class="evo-kpis"><div class="evo-kpi"><span class="evo-kpi-label">Concluídos</span><strong class="evo-kpi-val">${done}<small> / ${total}</small></strong><span class="evo-kpi-sub">treinos com conclusão visível</span></div><div class="evo-kpi accent"><span class="evo-kpi-label">Distância</span><strong class="evo-kpi-val">${esc(fmtKm(distance))}<small> km</small></strong><span class="evo-kpi-sub">com distância registrada</span></div>${own&&paceKm>0?`<div class="evo-kpi"><span class="evo-kpi-label">Pace médio</span><strong class="evo-kpi-val">${esc(paceText(paceKm,paceSeconds))}</strong><span class="evo-kpi-sub">registros com distância e tempo</span></div>`:''}${isAdmin?`<div class="evo-kpi muted"><span class="evo-kpi-label">Até hoje</span><strong class="evo-kpi-val">${noVisibleResult}</strong><span class="evo-kpi-sub">sem resultado visível</span></div>`:''}</div>`;
+   const kpis=`<div class="evo-kpis"><div class="evo-kpi accent"><span class="evo-kpi-label">Distância</span><strong class="evo-kpi-val">${esc(fmtKm(distance))}<small> km</small></strong><span class="evo-kpi-sub">com distância registrada</span></div><div class="evo-kpi"><span class="evo-kpi-label">Concluídos</span><strong class="evo-kpi-val">${done}<small> / ${total}</small></strong><span class="evo-kpi-sub">treinos com conclusão visível</span></div>${own&&paceKm>0?`<div class="evo-kpi pace-tile"><span class="evo-kpi-label">Pace médio</span><strong class="evo-kpi-val">${esc(paceText(paceKm,paceSeconds))}</strong><span class="evo-kpi-sub">registros com distância e tempo</span></div>`:''}${isAdmin?`<div class="evo-kpi muted"><span class="evo-kpi-label">Até hoje</span><strong class="evo-kpi-val">${noVisibleResult}</strong><span class="evo-kpi-sub">sem resultado visível</span></div>`:''}</div>`;
    const bar=total?`<div class="evo-progress"><div class="progress"><div style="width:${pct}%"></div></div></div>`:'';
    const goalBox=goalsAvailable
-    ?`<div class="evo-goal"><div class="evo-goal-head"><span class="evo-kicker">Objetivo e próxima prova</span>${countdown?`<span class="countdown-pill">${esc(countdown)}</span>`:''}</div><div class="evo-goal-grid"><div class="evo-goal-item"><span class="evo-field-label">Objetivo</span><p class="evo-field-value${goal?.goal?'':' empty'}">${esc(goal?.goal||'Não cadastrado')}</p></div><div class="evo-goal-item"><span class="evo-field-label">Próxima prova</span><p class="evo-field-value${goal?.race_name?'':' empty'}">${esc(goal?.race_name||'Não cadastrada')}${goal?.race_date?` <span class="evo-race-date">· ${esc(dateLabel(goal.race_date))}</span>`:''}</p></div></div></div>`
+    ?`<div class="evo-goal${countdown?.soon?' is-soon':''}"><div class="evo-goal-head"><span class="evo-kicker">Objetivo e próxima prova</span>${countdown?`<span class="countdown-pill${countdown.soon?' soon':''}">${esc(countdown.label)}</span>`:''}</div><div class="evo-goal-body"><div class="evo-goal-grid"><div class="evo-goal-item"><span class="evo-field-label">Objetivo</span><p class="evo-field-value${goal?.goal?'':' empty'}">${esc(goal?.goal||'Não cadastrado')}</p></div><div class="evo-goal-item"><span class="evo-field-label">Próxima prova</span><p class="evo-field-value${goal?.race_name?'':' empty'}">${esc(goal?.race_name||'Não cadastrada')}${goal?.race_date?` <span class="evo-race-date">· ${esc(dateLabel(goal.race_date))}</span>`:''}</p></div></div>${countdown?`<div class="race-ticket" aria-hidden="true"><strong>${esc(countdown.num)}</strong><span>${esc(countdown.unit)}</span></div>`:''}</div></div>`
     :`<div class="evo-goal unavailable"><p class="hint">Objetivo e prova indisponíveis. Atualize quando estiver conectado.</p></div>`;
    const actions=(isAdmin||goalsAvailable)?`<div class="evo-actions">${isAdmin?`<button type="button" class="evo-open-btn" data-evo-user="${esc(m.user_id)}">Ver planilha</button>`:''}${goalsAvailable?`<button type="button" class="secondary" data-goal-user="${esc(m.user_id)}">Editar objetivo e prova</button>`:''}</div>`:'';
    const history=own?`<div class="evo-history"><div class="evo-history-head"><strong>Histórico no período</strong>${latest.length?`<span class="evo-history-count">${Math.min(latest.length,8)}${latest.length>8?' recentes':''}</span>`:''}</div>${latest.length?`<div class="evo-history-list">${latest.slice(0,8).map(({session,result})=>{

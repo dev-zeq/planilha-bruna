@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Treinos | Planilha de corrida</title>
 <meta name="color-scheme" content="dark">
-<meta name="theme-color" content="#0a111a">
+<meta name="theme-color" content="#090a0d">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Treinos">
@@ -14,6 +14,7 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./icon.svg">
 <link rel="apple-touch-icon" href="./icon-512.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@600;700&display=swap" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
@@ -35,11 +36,14 @@
 <button class="secondary full update-banner" id="updateApp" hidden>Nova versão disponível — tocar para atualizar</button>
 
 <section id="authPanel" class="auth">
-  <div class="auth-badge">
-    <img src="./icon.svg" alt="" width="44" height="44">
+  <div class="auth-hero">
+    <div class="auth-badge">
+      <img src="./icon.svg" alt="" width="44" height="44">
+    </div>
+    <span class="auth-kicker">TREINOS · CORRIDA</span>
   </div>
   <h2 id="authTitle">Sua agenda de treinos</h2>
-  <p class="hint auth-subtitle">Entre com seu e-mail individual para acessar sua planilha, registrar resultados e acompanhar sua evolução.</p>
+  <p class="hint auth-subtitle">Planilha, telemetria e evolução individual em um só lugar. Entre com seu e-mail autorizado.</p>
   <form id="authForm">
     <label>E-mail<input id="email" type="email" autocomplete="email" placeholder="voce@exemplo.com" required></label>
     <label id="passwordLabel">Senha<input id="password" type="password" autocomplete="current-password" placeholder="Mínimo 8 caracteres" required minlength="8"></label>
@@ -322,7 +326,7 @@
       <button id="installBtn" hidden>Instalar aplicativo</button>
     </div>
 
-    <footer>Agenda sincronizada com Supabase. Sem internet, as alterações ficam pendentes neste aparelho até o envio. Versão 2.14.0.</footer>
+    <footer>Agenda sincronizada com Supabase. Sem internet, as alterações ficam pendentes neste aparelho até o envio. Versão 2.15.0.</footer>
   </section>
 </section>
 
