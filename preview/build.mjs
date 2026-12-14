@@ -2,7 +2,7 @@ import {readFile, writeFile, copyFile, mkdir} from 'node:fs/promises';
 
 const output = 'test-results/previa/dist';
 await mkdir(output+'/assets', {recursive:true});
-const files = ['admin.mjs','core.mjs','evolution.mjs','icon.svg','icon-512.png','pace.mjs','pace-ui.mjs',
+const files = ['admin.mjs','core.mjs','evolution.mjs','icon.svg','icon-512.png','icon-192.png','icon-maskable-512.png','apple-touch-icon.png','favicon-48.png','pace.mjs','pace-ui.mjs',
  'strava-client.mjs','strava-suggest.mjs','styles.css','assets/serra.webp','assets/manrope.woff2'];
 await mkdir(output+'/media', {recursive:true});
 files.push('intro.js','media/intro.mp4');

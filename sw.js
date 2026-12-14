@@ -1,6 +1,6 @@
 const CACHE='treinos-shell-v2.16.2';
 const SDK='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.81.1/dist/umd/supabase.js';
-const ASSETS=['./','./index.html','./styles.css','./intro.js','./assets/serra.webp','./assets/manrope.woff2','./app.js','./evolution.mjs','./admin.mjs','./core.mjs','./strava-client.mjs','./strava-suggest.mjs','./pace.mjs','./pace-ui.mjs','./icon-512.png','./manifest.webmanifest','./icon.svg',SDK];
+const ASSETS=['./','./index.html','./styles.css','./intro.js','./assets/serra.webp','./assets/manrope.woff2','./app.js','./evolution.mjs','./admin.mjs','./core.mjs','./strava-client.mjs','./strava-suggest.mjs','./pace.mjs','./pace-ui.mjs','./icon-512.png','./icon-192.png','./icon-maskable-512.png','./apple-touch-icon.png','./favicon-48.png','./manifest.webmanifest','./icon.svg',SDK];
 const urls=ASSETS.map(p=>new URL(p,self.registration.scope).href);
 self.addEventListener('install',event=>{
  event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(urls.map(url=>new Request(url,{cache:'reload'})))));
